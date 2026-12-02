@@ -35,7 +35,7 @@ func ValidateNIF(country, nif string) error {
 		return ErrInvalidNIF
 	}
 	sum := 0
-	for i := 0; i < 9; i++ {
+	for i := range 9 {
 		c := nif[i]
 		if c < '0' || c > '9' {
 			return ErrInvalidNIF

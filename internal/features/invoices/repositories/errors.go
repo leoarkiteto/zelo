@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5/pgconn"
+
 	sharedstore "github.com/leoarkiteto/zelo/internal/shared/store"
 )
 
@@ -56,8 +57,7 @@ const (
 )
 
 func pgError(err error) *pgconn.PgError {
-	var pe *pgconn.PgError
-	if errors.As(err, &pe) {
+	if pe, ok := errors.AsType[*pgconn.PgError](err); ok {
 		return pe
 	}
 	return nil

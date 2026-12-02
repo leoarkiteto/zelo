@@ -23,14 +23,13 @@ var lineKeyRE = regexp.MustCompile(`^lines\[(\d+)\]\.([a-z_]+)$`)
 // re-rendering, the typed invoice for the services, and the parse errors
 // (unparsable money, quantity or date inputs).
 type parsedForm struct {
-	Values  templates.FormValues
-	Lines   []templates.LineForm
-	Invoice domain.Invoice
-	Errors  domain.FieldErrors
-
+	Errors      domain.FieldErrors
 	Locale      i18n.Language
-	ExpenseType domain.ExpenseType // effective: compra_produtos when unset
+	ExpenseType domain.ExpenseType
 	Region      domain.FiscalRegion
+	Values      templates.FormValues
+	Lines       []templates.LineForm
+	Invoice     domain.Invoice
 	Withholding int64
 }
 
@@ -93,8 +92,12 @@ func parseInvoiceForm(r *http.Request) *parsedForm {
 	}
 
 	pf := &parsedForm{Values: v, Errors: errs, Locale: locale}
-	pf.ExpenseType = domain.ExpenseType(orDefault(strings.TrimSpace(v.ExpenseType), string(domain.ExpenseCompraProdutos)))
-	pf.Region = domain.FiscalRegion(orDefault(strings.TrimSpace(v.FiscalRegion), string(domain.RegionContinental)))
+	pf.ExpenseType = domain.ExpenseType(
+		orDefault(strings.TrimSpace(v.ExpenseType), string(domain.ExpenseCompraProdutos)),
+	)
+	pf.Region = domain.FiscalRegion(
+		orDefault(strings.TrimSpace(v.FiscalRegion), string(domain.RegionContinental)),
+	)
 
 	if strings.TrimSpace(v.Withholding) != "" {
 		c, err := money.ParseCents(locale, v.Withholding)
@@ -109,8 +112,10 @@ func parseInvoiceForm(r *http.Request) *parsedForm {
 	pf.Lines = lineForms
 
 	inv := domain.Invoice{
-		IdempotencyKey:   v.IdempotencyKey,
-		DocumentType:     domain.DocumentType(orDefault(strings.TrimSpace(v.DocumentType), string(domain.DocumentFatura))),
+		IdempotencyKey: v.IdempotencyKey,
+		DocumentType: domain.DocumentType(
+			orDefault(strings.TrimSpace(v.DocumentType), string(domain.DocumentFatura)),
+		),
 		ExpenseType:      pf.ExpenseType,
 		Number:           v.Number,
 		IssueDate:        parseDate(r, errs, "issue_date"),
@@ -177,7 +182,13 @@ func lineIndexes(r *http.Request) []int {
 
 // parseLines reads the indexed lines[i].* fields. The returned slices are
 // renumbered 0..n-1 in posted order, so a gap left by a removed line is closed.
-func parseLines(r *http.Request, locale i18n.Language, et domain.ExpenseType, region domain.FiscalRegion, errs domain.FieldErrors) ([]templates.LineForm, []domain.Line) {
+func parseLines(
+	r *http.Request,
+	locale i18n.Language,
+	et domain.ExpenseType,
+	region domain.FiscalRegion,
+	errs domain.FieldErrors,
+) ([]templates.LineForm, []domain.Line) {
 	product := et == domain.ExpenseCompraProdutos
 	var forms []templates.LineForm
 	var lines []domain.Line
@@ -194,7 +205,9 @@ func parseLines(r *http.Request, locale i18n.Language, et domain.ExpenseType, re
 			ExemptionCode: get("exemption_code"), ExemptionReason: get("exemption_reason"),
 		}
 		ln := domain.Line{
-			Treatment:       domain.VATTreatment(orDefault(strings.TrimSpace(lf.Treatment), string(domain.TreatmentRate))),
+			Treatment: domain.VATTreatment(
+				orDefault(strings.TrimSpace(lf.Treatment), string(domain.TreatmentRate)),
+			),
 			ExemptionCode:   strings.TrimSpace(lf.ExemptionCode),
 			ExemptionReason: strings.TrimSpace(lf.ExemptionReason),
 		}

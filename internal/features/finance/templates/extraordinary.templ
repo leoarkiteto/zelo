@@ -101,12 +101,12 @@ type ExtraInstallmentView struct {
 
 // ExtraCancelData backs the cancel confirmation page.
 type ExtraCancelData struct {
-	Shell    *organisms.ShellData
-	Locale   i18n.Language
-	CSRF     string
-	Row      ExtraRowView
-	Receiv   string
-	Error    string
+	Shell  *organisms.ShellData
+	Locale i18n.Language
+	CSRF   string
+	Row    ExtraRowView
+	Receiv string
+	Error  string
 }
 
 func extraViewPath(id string) string   { return "/finance/extraordinaries/" + id + "/view" }

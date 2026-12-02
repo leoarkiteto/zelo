@@ -40,16 +40,22 @@ func (f ListFilter) Normalized() ListFilter {
 
 // ListRow is one row of the invoice list (FR-27).
 type ListRow struct {
-	ID, Number, SupplierName, SupplierNIF string
-	DocumentType                          DocumentType
-	ExpenseType                           ExpenseType
-	Category                              Category
-	IssueDate, DueDate                    *time.Time
-	ReferencePeriod                       string
-	TotalCents, PayableCents              int64
-	PaidCents, DebtCents                  int64
-	State                                 State
-	Status                                PaymentStatus
+	IssueDate       *time.Time
+	DueDate         *time.Time
+	DocumentType    DocumentType
+	ReferencePeriod string
+	ID              string
+	ExpenseType     ExpenseType
+	Category        Category
+	SupplierName    string
+	Number          string
+	SupplierNIF     string
+	Status          PaymentStatus
+	State           State
+	PaidCents       int64
+	DebtCents       int64
+	PayableCents    int64
+	TotalCents      int64
 }
 
 // ListTotals sums the registered invoices of the whole filtered set.

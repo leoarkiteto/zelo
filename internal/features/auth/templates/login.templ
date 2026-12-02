@@ -37,13 +37,31 @@ templ loginForm(data LoginPageData) {
 			// deliberately a bare identifier — see web/static/js/app.js for why
 			// (the CSP build) — and the static type/aria attributes remain as
 			// the server-rendered fallback for the pre-init and no-JS cases.
-			<div class="relative" style="position:relative" x-data="passwordToggle" data-label-show={ i18n.T(data.Locale, "auth.show_password") } data-label-hide={ i18n.T(data.Locale, "auth.hide_password") }>
-				<input class="input pr-10" style="padding-right:2.5rem" type="password" x-bind:type="inputType" id="password" name="password" placeholder={ i18n.T(data.Locale, "auth.password_placeholder") } autocomplete="current-password" required/>
-				<button type="button" x-on:click="toggle" aria-label={ i18n.T(data.Locale, "auth.show_password") } x-bind:aria-label="toggleLabel" aria-pressed="false" x-bind:aria-pressed="pressed" class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-ink-400 transition-colors hover:text-ink-600" style="position:absolute;top:0;right:0;bottom:0;width:2.5rem;display:flex;align-items:center;justify-content:center">
+			<div class="relative" style="position: relative" x-data="passwordToggle" data-label-show={ i18n.T(data.Locale, "auth.show_password") } data-label-hide={ i18n.T(data.Locale, "auth.hide_password") }>
+				<input class="input pr-10" style="padding-right: 2.5rem" type="password" x-bind:type="inputType" id="password" name="password" placeholder={ i18n.T(data.Locale, "auth.password_placeholder") } autocomplete="current-password" required/>
+				<button
+					type="button"
+					x-on:click="toggle"
+					aria-label={ i18n.T(data.Locale, "auth.show_password") }
+					x-bind:aria-label="toggleLabel"
+					aria-pressed="false"
+					x-bind:aria-pressed="pressed"
+					class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-ink-400 transition-colors hover:text-ink-600"
+					style="
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		width: 2.5rem;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	"
+				>
 					<span x-show="eyeVisible">
 						@atoms.Icon(atoms.IconProps{Kind: atoms.IconKindEye, Class: "h-5 w-5", DataIcon: "eye"})
 					</span>
-					<span x-show="eyeOffVisible" style="display:none;">
+					<span x-show="eyeOffVisible" style="display: none">
 						@atoms.Icon(atoms.IconProps{Kind: atoms.IconKindEyeOff, Class: "h-5 w-5", DataIcon: "eye-off"})
 					</span>
 				</button>

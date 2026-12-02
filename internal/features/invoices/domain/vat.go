@@ -1,5 +1,7 @@
 package domain
 
+import "slices"
+
 // AllowedRates returns the VAT rates, in basis points, a Linha da fatura may
 // use with TreatmentRate in the given fiscal region (FR-12). Continental is
 // 6/13/23 %, Madeira 4/12/22 %, Açores 4/9/16 %. An unknown region has none.
@@ -17,12 +19,7 @@ func AllowedRates(region FiscalRegion) []int {
 
 // RateAllowed reports whether bp is an allowed rate for the region.
 func RateAllowed(region FiscalRegion, bp int) bool {
-	for _, r := range AllowedRates(region) {
-		if r == bp {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(AllowedRates(region), bp)
 }
 
 // ExemptionCode is an official AT VAT exemption reason code (motivo de

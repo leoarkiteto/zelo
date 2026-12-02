@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -46,12 +47,7 @@ func (h *Handler) home(w http.ResponseWriter, r *http.Request) {
 	}
 
 	has := func(role model.Role) bool {
-		for _, have := range roles {
-			if have == role {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(roles, role)
 	}
 	var actions []templates.QuickAction
 	if has(model.RoleSyndic) {
@@ -127,7 +123,7 @@ func greetingFor(t time.Time, locale i18n.Language) string {
 
 // displayName derives a capitalized display name from the email local part.
 func displayName(email string) string {
-	local := strings.Split(email, "@")[0]
+	local, _, _ := strings.Cut(email, "@")
 	if local == "" {
 		return "there"
 	}

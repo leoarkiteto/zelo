@@ -11,14 +11,12 @@ import (
 	"github.com/leoarkiteto/zelo/internal/shared/model"
 )
 
-var (
-	// ErrInvalidResetToken is returned for unknown or expired reset tokens.
-	ErrInvalidResetToken = errors.New("invalid or expired reset token")
-)
+// ErrInvalidResetToken is returned for unknown or expired reset tokens.
+var ErrInvalidResetToken = errors.New("invalid or expired reset token")
 
 type resetEntry struct {
-	userID    string
 	expiresAt time.Time
+	userID    string
 }
 
 // PasswordResetService issues single-use, 1-hour password reset tokens.
@@ -31,10 +29,9 @@ type PasswordResetService struct {
 	ValidatePassword func(password string) error
 	HashToken        func(token string) string
 	Now              func() time.Time
+	tokens           map[string]resetEntry
 	Duration         time.Duration
-
-	mu     sync.Mutex
-	tokens map[string]resetEntry
+	mu               sync.Mutex
 }
 
 // RequestReset generates a reset token for the account. It never reveals

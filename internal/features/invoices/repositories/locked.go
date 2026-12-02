@@ -18,14 +18,13 @@ import (
 // Its methods are the only write helpers available to a callback; they keep
 // the fields below in sync with what they write.
 type LockedInvoice struct {
+	tx              *sql.Tx
 	ID              string
 	CondominiumID   string
 	State           domain.State
 	PayableCents    int64
 	PaidCents       int64
 	AttachmentCount int
-
-	tx *sql.Tx
 }
 
 // WithLockedInvoice runs fn in a transaction that holds a row lock on the
@@ -34,7 +33,8 @@ type LockedInvoice struct {
 // non-nil error from fn rolls the transaction back and is returned as is.
 // ErrNotFound when the invoice does not exist in the condominium.
 func (r *InvoiceStore) WithLockedInvoice(ctx context.Context, condoID, id string,
-	fn func(ctx context.Context, l *LockedInvoice) error) error {
+	fn func(ctx context.Context, l *LockedInvoice) error,
+) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin locked invoice: %w", err)
@@ -151,7 +151,10 @@ func (l *LockedInvoice) MarkDeleted(ctx context.Context, actor string) error {
 }
 
 // AddAttachment inserts an attachment row and returns it with its id.
-func (l *LockedInvoice) AddAttachment(ctx context.Context, a domain.Attachment) (domain.Attachment, error) {
+func (l *LockedInvoice) AddAttachment(
+	ctx context.Context,
+	a domain.Attachment,
+) (domain.Attachment, error) {
 	err := l.tx.QueryRowContext(ctx, `
 		INSERT INTO invoice_attachments (condominium_id, invoice_id, stored_path, original_name,
 			content_type, size_bytes, created_by, updated_by)
@@ -169,7 +172,10 @@ func (l *LockedInvoice) AddAttachment(ctx context.Context, a domain.Attachment) 
 
 // DeleteAttachment removes an attachment row and returns it so the caller can
 // remove the stored file after the commit. ErrNotFound when it is not there.
-func (l *LockedInvoice) DeleteAttachment(ctx context.Context, attID string) (domain.Attachment, error) {
+func (l *LockedInvoice) DeleteAttachment(
+	ctx context.Context,
+	attID string,
+) (domain.Attachment, error) {
 	a := domain.Attachment{InvoiceID: l.ID}
 	err := l.tx.QueryRowContext(ctx, `
 		DELETE FROM invoice_attachments
@@ -194,15 +200,20 @@ func (l *LockedInvoice) DeleteAttachment(ctx context.Context, attID string) (dom
 // replaces header, lines and VAT breakdown. Draft to registered completes the
 // draft. Duplicate and reference errors are typed as in SaveInvoice.
 func (r *InvoiceStore) UpdateInvoice(ctx context.Context, inv domain.Invoice) error {
-	err := r.WithLockedInvoice(ctx, inv.CondominiumID, inv.ID, func(ctx context.Context, l *LockedInvoice) error {
-		if err := domain.CheckEditable(l.State); err != nil {
-			return err
-		}
-		if err := domain.CheckEdit(inv.Totals.PayableCents, l.PaidCents); err != nil {
-			return err
-		}
-		return l.UpdateInvoice(ctx, inv)
-	})
+	err := r.WithLockedInvoice(
+		ctx,
+		inv.CondominiumID,
+		inv.ID,
+		func(ctx context.Context, l *LockedInvoice) error {
+			if err := domain.CheckEditable(l.State); err != nil {
+				return err
+			}
+			if err := domain.CheckEdit(inv.Totals.PayableCents, l.PaidCents); err != nil {
+				return err
+			}
+			return l.UpdateInvoice(ctx, inv)
+		},
+	)
 	if err != nil {
 		return r.mapErr(ctx, inv, err)
 	}
@@ -213,62 +224,93 @@ func (r *InvoiceStore) UpdateInvoice(ctx context.Context, inv domain.Invoice) er
 // to the committed state, payable and paid values (draft, annulled, amount and
 // over-payment rules; FR-15, FR-17, FR-20, FR-22). It returns the stored
 // payment.
-func (r *InvoiceStore) AddPayment(ctx context.Context, condoID, invoiceID string, p domain.Payment) (domain.Payment, error) {
+func (r *InvoiceStore) AddPayment(
+	ctx context.Context,
+	condoID, invoiceID string,
+	p domain.Payment,
+) (domain.Payment, error) {
 	var out domain.Payment
-	err := r.WithLockedInvoice(ctx, condoID, invoiceID, func(ctx context.Context, l *LockedInvoice) error {
-		if err := domain.CheckPayment(l.State, l.PayableCents, l.PaidCents, p.AmountCents, p.Justification); err != nil {
+	err := r.WithLockedInvoice(
+		ctx,
+		condoID,
+		invoiceID,
+		func(ctx context.Context, l *LockedInvoice) error {
+			if err := domain.CheckPayment(l.State, l.PayableCents, l.PaidCents, p.AmountCents, p.Justification); err != nil {
+				return err
+			}
+			var err error
+			out, err = l.AddPayment(ctx, p)
 			return err
-		}
-		var err error
-		out, err = l.AddPayment(ctx, p)
-		return err
-	})
+		},
+	)
 	return out, err
 }
 
 // Annul annuls a registered invoice under the row lock (domain.CheckAnnul).
 // Lines, payments and attachments are kept (FR-22).
 func (r *InvoiceStore) Annul(ctx context.Context, condoID, invoiceID, reason, actor string) error {
-	return r.WithLockedInvoice(ctx, condoID, invoiceID, func(ctx context.Context, l *LockedInvoice) error {
-		if err := domain.CheckAnnul(l.State, reason); err != nil {
-			return err
-		}
-		return l.MarkAnnulled(ctx, strings.TrimSpace(reason), actor)
-	})
+	return r.WithLockedInvoice(
+		ctx,
+		condoID,
+		invoiceID,
+		func(ctx context.Context, l *LockedInvoice) error {
+			if err := domain.CheckAnnul(l.State, reason); err != nil {
+				return err
+			}
+			return l.MarkAnnulled(ctx, strings.TrimSpace(reason), actor)
+		},
+	)
 }
 
 // SoftDeleteDraft soft-deletes a draft under the row lock. ErrNotDraft when
 // the invoice is registered or annulled.
-func (r *InvoiceStore) SoftDeleteDraft(ctx context.Context, condoID, invoiceID, actor string) error {
-	return r.WithLockedInvoice(ctx, condoID, invoiceID, func(ctx context.Context, l *LockedInvoice) error {
-		if l.State != domain.StateDraft {
-			return ErrNotDraft
-		}
-		return l.MarkDeleted(ctx, actor)
-	})
+func (r *InvoiceStore) SoftDeleteDraft(
+	ctx context.Context,
+	condoID, invoiceID, actor string,
+) error {
+	return r.WithLockedInvoice(
+		ctx,
+		condoID,
+		invoiceID,
+		func(ctx context.Context, l *LockedInvoice) error {
+			if l.State != domain.StateDraft {
+				return ErrNotDraft
+			}
+			return l.MarkDeleted(ctx, actor)
+		},
+	)
 }
 
 // AddAttachments inserts attachment rows under the row lock, applying
 // domain.CheckAttachmentChange and domain.CheckAttachmentCount to the
 // committed count so the 10-file limit is atomic (FR-25).
-func (r *InvoiceStore) AddAttachments(ctx context.Context, condoID, invoiceID string, atts []domain.Attachment) ([]domain.Attachment, error) {
+func (r *InvoiceStore) AddAttachments(
+	ctx context.Context,
+	condoID, invoiceID string,
+	atts []domain.Attachment,
+) ([]domain.Attachment, error) {
 	out := make([]domain.Attachment, 0, len(atts))
-	err := r.WithLockedInvoice(ctx, condoID, invoiceID, func(ctx context.Context, l *LockedInvoice) error {
-		if err := domain.CheckAttachmentChange(l.State); err != nil {
-			return err
-		}
-		if err := domain.CheckAttachmentCount(l.AttachmentCount, len(atts)); err != nil {
-			return err
-		}
-		for _, a := range atts {
-			saved, err := l.AddAttachment(ctx, a)
-			if err != nil {
+	err := r.WithLockedInvoice(
+		ctx,
+		condoID,
+		invoiceID,
+		func(ctx context.Context, l *LockedInvoice) error {
+			if err := domain.CheckAttachmentChange(l.State); err != nil {
 				return err
 			}
-			out = append(out, saved)
-		}
-		return nil
-	})
+			if err := domain.CheckAttachmentCount(l.AttachmentCount, len(atts)); err != nil {
+				return err
+			}
+			for _, a := range atts {
+				saved, err := l.AddAttachment(ctx, a)
+				if err != nil {
+					return err
+				}
+				out = append(out, saved)
+			}
+			return nil
+		},
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -278,15 +320,23 @@ func (r *InvoiceStore) AddAttachments(ctx context.Context, condoID, invoiceID st
 // RemoveAttachment deletes an attachment row under the row lock
 // (domain.CheckAttachmentChange) and returns it, so the caller can delete the
 // stored file after the commit.
-func (r *InvoiceStore) RemoveAttachment(ctx context.Context, condoID, invoiceID, attID string) (domain.Attachment, error) {
+func (r *InvoiceStore) RemoveAttachment(
+	ctx context.Context,
+	condoID, invoiceID, attID string,
+) (domain.Attachment, error) {
 	var out domain.Attachment
-	err := r.WithLockedInvoice(ctx, condoID, invoiceID, func(ctx context.Context, l *LockedInvoice) error {
-		if err := domain.CheckAttachmentChange(l.State); err != nil {
+	err := r.WithLockedInvoice(
+		ctx,
+		condoID,
+		invoiceID,
+		func(ctx context.Context, l *LockedInvoice) error {
+			if err := domain.CheckAttachmentChange(l.State); err != nil {
+				return err
+			}
+			var err error
+			out, err = l.DeleteAttachment(ctx, attID)
 			return err
-		}
-		var err error
-		out, err = l.DeleteAttachment(ctx, attID)
-		return err
-	})
+		},
+	)
 	return out, err
 }

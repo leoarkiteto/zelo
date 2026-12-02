@@ -100,7 +100,11 @@ func buildWhere(condoID string, f domain.ListFilter) (string, []any) {
 // derived status of each row. Totals cover the whole filtered set and exclude
 // drafts and annulled invoices; RowCount counts every matching row. Drafts
 // soft-deleted are never listed.
-func (r *InvoiceStore) List(ctx context.Context, condoID string, f domain.ListFilter) (domain.ListResult, error) {
+func (r *InvoiceStore) List(
+	ctx context.Context,
+	condoID string,
+	f domain.ListFilter,
+) (domain.ListResult, error) {
 	f = f.Normalized()
 	where, args := buildWhere(condoID, f)
 	res := domain.ListResult{Page: f.Page, PageSize: f.PageSize}
@@ -123,10 +127,7 @@ func (r *InvoiceStore) List(ctx context.Context, condoID string, f domain.ListFi
 	if f.PageSize == pagination.PageSize {
 		res.Page = pg.Number
 	} else {
-		last := (res.RowCount + f.PageSize - 1) / f.PageSize
-		if last < 1 {
-			last = 1
-		}
+		last := max((res.RowCount+f.PageSize-1)/f.PageSize, 1)
 		res.Page = min(f.Page, last)
 	}
 	pageArgs := append(append([]any{}, args...), f.PageSize, (res.Page-1)*f.PageSize)

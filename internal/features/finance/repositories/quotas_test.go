@@ -38,26 +38,38 @@ func TestQuotaStoreLifecycle(t *testing.T) {
 	}
 	qs := NewQuotaStore(db)
 
-	budgetID, err := qs.CreateBudget(ctx, services.Budget{CondominiumID: condoID, Year: 2026,
-		Periodicity: domain.PeriodicityMonthly, DueDay: 5, ReserveRateBP: 1000, CreatedBy: userID})
+	budgetID, err := qs.CreateBudget(ctx, services.Budget{
+		CondominiumID: condoID, Year: 2026,
+		Periodicity: domain.PeriodicityMonthly, DueDay: 5, ReserveRateBP: 1000, CreatedBy: userID,
+	})
 	if err != nil {
 		t.Fatalf("CreateBudget: %v", err)
 	}
-	if _, err := qs.CreateBudget(ctx, services.Budget{CondominiumID: condoID, Year: 2026,
-		Periodicity: domain.PeriodicityMonthly, DueDay: 5, CreatedBy: userID}); !errors.Is(err, domain.ErrBudgetExists) {
+	if _, err := qs.CreateBudget(ctx, services.Budget{
+		CondominiumID: condoID, Year: 2026,
+		Periodicity: domain.PeriodicityMonthly, DueDay: 5, CreatedBy: userID,
+	}); !errors.Is(err, domain.ErrBudgetExists) {
 		t.Fatalf("duplicate year = %v, want ErrBudgetExists", err)
 	}
 
-	err = qs.WithLockedBudget(ctx, condoID, budgetID, func(_ context.Context, b services.LockedBudget) error {
-		if _, err := b.AddLine(services.BudgetLine{Description: "Limpeza", Category: domain.CategoryCleaning, AmountCents: 120000}); err != nil {
-			return err
-		}
-		return b.SetStatus(domain.BudgetApproved)
-	})
+	err = qs.WithLockedBudget(
+		ctx,
+		condoID,
+		budgetID,
+		func(_ context.Context, b services.LockedBudget) error {
+			if _, err := b.AddLine(services.BudgetLine{Description: "Limpeza", Category: domain.CategoryCleaning, AmountCents: 120000}); err != nil {
+				return err
+			}
+			return b.SetStatus(domain.BudgetApproved)
+		},
+	)
 	if err != nil {
 		t.Fatalf("approve: %v", err)
 	}
-	if err := qs.WithLockedBudget(ctx, condoID, "00000000-0000-0000-0000-000000000000", func(context.Context, services.LockedBudget) error { return nil }); !errors.Is(err, services.ErrNotFound) {
+	if err := qs.WithLockedBudget(ctx, condoID, "00000000-0000-0000-0000-000000000000", func(context.Context, services.LockedBudget) error { return nil }); !errors.Is(
+		err,
+		services.ErrNotFound,
+	) {
 		t.Fatalf("missing budget = %v", err)
 	}
 
@@ -71,7 +83,8 @@ func TestQuotaStoreLifecycle(t *testing.T) {
 		t.Fatalf("re-issue = %q %v %v", id2, created2, err)
 	}
 	var n int
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM quota_charges WHERE issuance_id = $1`, id).Scan(&n); err != nil || n != 2 {
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM quota_charges WHERE issuance_id = $1`, id).Scan(&n); err != nil ||
+		n != 2 {
 		t.Fatalf("charges = %d, %v", n, err)
 	}
 	var accID string
@@ -82,7 +95,9 @@ func TestQuotaStoreLifecycle(t *testing.T) {
 	if _, isQuota := links[accID]; err != nil || !isQuota || len(links) != 1 {
 		t.Fatalf("QuotaPeriods = %v, %v", links, err)
 	}
-	if p := links[accID]; p.Year != 2026 || p.Periodicity != domain.PeriodicityMonthly || p.Index != 1 || p.UnitCode == "" {
+	if p := links[accID]; p.Year != 2026 || p.Periodicity != domain.PeriodicityMonthly ||
+		p.Index != 1 ||
+		p.UnitCode == "" {
 		t.Fatalf("QuotaPeriods metadata = %+v", p)
 	}
 
@@ -90,10 +105,14 @@ func TestQuotaStoreLifecycle(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `UPDATE finance_accounts SET status = 'settled', settlement_date = CURRENT_DATE WHERE id = $1`, accID); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.CancelIssuance(ctx, userID, condoID, id); !errors.Is(err, domain.ErrIssuanceHasSettled) {
+	if err := svc.CancelIssuance(ctx, userID, condoID, id); !errors.Is(
+		err,
+		domain.ErrIssuanceHasSettled,
+	) {
 		t.Fatalf("cancel with settled = %v", err)
 	}
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM finance_accounts WHERE status = 'pending'`).Scan(&n); err != nil || n != 1 {
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM finance_accounts WHERE status = 'pending'`).Scan(&n); err != nil ||
+		n != 1 {
 		t.Fatalf("pending after rollback = %d, %v", n, err)
 	}
 	if _, err := db.ExecContext(ctx, `UPDATE finance_accounts SET status = 'pending', settlement_date = NULL WHERE id = $1`, accID); err != nil {
@@ -148,8 +167,15 @@ func TestQuotaChargesCondominiumFKs(t *testing.T) {
 	accA, accB := account(condoA, unitA), account(condoB, unitB)
 
 	insert := func(condo, iss, unit, acc string) error {
-		_, err := db.ExecContext(ctx, `INSERT INTO quota_charges (condominium_id, issuance_id, unit_id, finance_account_id, share_ppm, base_cents, reserve_cents)
-			VALUES ($1, $2, $3, $4, 1000000, 100, 0)`, condo, iss, unit, acc)
+		_, err := db.ExecContext(
+			ctx,
+			`INSERT INTO quota_charges (condominium_id, issuance_id, unit_id, finance_account_id, share_ppm, base_cents, reserve_cents)
+			VALUES ($1, $2, $3, $4, 1000000, 100, 0)`,
+			condo,
+			iss,
+			unit,
+			acc,
+		)
 		return err
 	}
 	isFK := func(err error) bool {
@@ -170,7 +196,8 @@ func TestQuotaChargesCondominiumFKs(t *testing.T) {
 		t.Fatalf("delete issuance: %v", err)
 	}
 	var n int
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM quota_charges WHERE issuance_id = $1`, issA).Scan(&n); err != nil || n != 0 {
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM quota_charges WHERE issuance_id = $1`, issA).Scan(&n); err != nil ||
+		n != 0 {
 		t.Fatalf("charges after issuance delete = %d, %v", n, err)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/leoarkiteto/zelo/internal/features/finance/domain"
 	"github.com/leoarkiteto/zelo/internal/features/finance/services"
 	"github.com/leoarkiteto/zelo/internal/shared/money"
@@ -29,8 +30,7 @@ func mapQuotaErr(op string, err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return sharedstore.ErrNotFound
 	}
-	var pe *pgconn.PgError
-	if errors.As(err, &pe) {
+	if pe, ok := errors.AsType[*pgconn.PgError](err); ok {
 		switch pe.Code {
 		case "22P02":
 			return sharedstore.ErrNotFound
@@ -66,7 +66,8 @@ func scanBudget(r rowScanner) (services.Budget, error) {
 
 func loadLines(ctx context.Context, q interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}, budgetID string) ([]services.BudgetLine, error) {
+}, budgetID string,
+) ([]services.BudgetLine, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT id, budget_id, description, category, amount_cents, position
 		FROM quota_budget_lines WHERE budget_id = $1 ORDER BY position, id`, budgetID)
@@ -90,10 +91,18 @@ func loadLines(ctx context.Context, q interface {
 // CreateBudget inserts a draft budget; domain.ErrBudgetExists on a duplicate year.
 func (s *QuotaStore) CreateBudget(ctx context.Context, b services.Budget) (string, error) {
 	var id string
-	err := s.db.QueryRowContext(ctx, `
+	err := s.db.QueryRowContext(
+		ctx,
+		`
 		INSERT INTO quota_budgets (condominium_id, year, periodicity, due_day, reserve_rate_bp, created_by)
 		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-		b.CondominiumID, b.Year, string(b.Periodicity), b.DueDay, b.ReserveRateBP, b.CreatedBy).Scan(&id)
+		b.CondominiumID,
+		b.Year,
+		string(b.Periodicity),
+		b.DueDay,
+		b.ReserveRateBP,
+		b.CreatedBy,
+	).Scan(&id)
 	if err != nil {
 		return "", mapQuotaErr("create budget", err)
 	}
@@ -101,7 +110,10 @@ func (s *QuotaStore) CreateBudget(ctx context.Context, b services.Budget) (strin
 }
 
 // ListBudgets lists a condominium's budgets, newest year first.
-func (s *QuotaStore) ListBudgets(ctx context.Context, condoID string) ([]services.BudgetSummary, error) {
+func (s *QuotaStore) ListBudgets(
+	ctx context.Context,
+	condoID string,
+) ([]services.BudgetSummary, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT b.id, b.condominium_id, b.year, b.status, b.periodicity, b.due_day, b.reserve_rate_bp,
 			b.approved_at, b.created_by, b.created_at, b.updated_at,
@@ -134,9 +146,16 @@ func (s *QuotaStore) ListBudgets(ctx context.Context, condoID string) ([]service
 }
 
 // GetBudget returns a budget with its lines.
-func (s *QuotaStore) GetBudget(ctx context.Context, condoID, budgetID string) (services.BudgetDetail, error) {
-	b, err := scanBudget(s.db.QueryRowContext(ctx,
-		`SELECT `+budgetCols+` FROM quota_budgets WHERE condominium_id = $1 AND id = $2`, condoID, budgetID))
+func (s *QuotaStore) GetBudget(
+	ctx context.Context,
+	condoID, budgetID string,
+) (services.BudgetDetail, error) {
+	b, err := scanBudget(s.db.QueryRowContext(
+		ctx,
+		`SELECT `+budgetCols+` FROM quota_budgets WHERE condominium_id = $1 AND id = $2`,
+		condoID,
+		budgetID,
+	))
 	if err != nil {
 		return services.BudgetDetail{}, mapQuotaErr("get budget", err)
 	}
@@ -201,15 +220,20 @@ func (l *lateFeeScan) dest() []any {
 func (l lateFeeScan) detail() *domain.LateFeeDetail {
 	return &domain.LateFeeDetail{
 		FineCents: l.fine.Int64, InterestCents: l.interest.Int64, DaysLate: int(l.days.Int64),
-		FeeBP: int(l.feeBP.Int64), InterestBP: int(l.interestBP.Int64), GraceDays: int(l.grace.Int64),
+		FeeBP: int(
+			l.feeBP.Int64,
+		), InterestBP: int(l.interestBP.Int64), GraceDays: int(l.grace.Int64),
 	}
 }
 
 // periodScan receives the periodCols columns.
 type periodScan struct {
-	year, idx, installments int
-	per, desc               string
-	extraordinary           bool
+	per           string
+	desc          string
+	year          int
+	idx           int
+	installments  int
+	extraordinary bool
 }
 
 func (p *periodScan) dest() []any {
@@ -217,7 +241,13 @@ func (p *periodScan) dest() []any {
 }
 
 func (p periodScan) period(unitCode string) domain.QuotaPeriod {
-	q := domain.QuotaPeriod{Year: p.year, Periodicity: domain.Periodicity(p.per), Index: p.idx, UnitCode: unitCode, Kind: domain.QuotaKindOrdinary}
+	q := domain.QuotaPeriod{
+		Year:        p.year,
+		Periodicity: domain.Periodicity(p.per),
+		Index:       p.idx,
+		UnitCode:    unitCode,
+		Kind:        domain.QuotaKindOrdinary,
+	}
 	if p.extraordinary {
 		q.Kind, q.Description, q.Installment, q.Installments = domain.QuotaKindExtraordinary, p.desc, p.idx, p.installments
 	}
@@ -242,7 +272,10 @@ func scanIssuance(r rowScanner) (services.IssuanceSummary, error) {
 }
 
 // ListIssuances lists the issuances of a budget by period.
-func (s *QuotaStore) ListIssuances(ctx context.Context, condoID, budgetID string) ([]services.IssuanceSummary, error) {
+func (s *QuotaStore) ListIssuances(
+	ctx context.Context,
+	condoID, budgetID string,
+) ([]services.IssuanceSummary, error) {
 	rows, err := s.db.QueryContext(ctx, issuanceSelect+`
 		WHERE i.condominium_id = $1 AND i.budget_id = $2 AND i.extraordinary_id IS NULL
 		ORDER BY i.period_index, i.created_at`, condoID, budgetID)
@@ -262,7 +295,11 @@ func (s *QuotaStore) ListIssuances(ctx context.Context, condoID, budgetID string
 }
 
 // ActiveIssuanceFor returns the active issuance of a period, if any.
-func (s *QuotaStore) ActiveIssuanceFor(ctx context.Context, condoID, budgetID string, periodIndex int) (services.IssuanceSummary, bool, error) {
+func (s *QuotaStore) ActiveIssuanceFor(
+	ctx context.Context,
+	condoID, budgetID string,
+	periodIndex int,
+) (services.IssuanceSummary, bool, error) {
 	i, err := scanIssuance(s.db.QueryRowContext(ctx, issuanceSelect+`
 		WHERE i.condominium_id = $1 AND i.budget_id = $2 AND i.period_index = $3 AND i.status = 'issued'
 			AND i.extraordinary_id IS NULL`,
@@ -282,9 +319,13 @@ func (s *QuotaStore) ActiveIssuanceFor(ctx context.Context, condoID, budgetID st
 
 func unitShares(ctx context.Context, q interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-}, condoID string) ([]domain.ShareInput, error) {
-	rows, err := q.QueryContext(ctx,
-		`SELECT id, code, share_ppm FROM units WHERE condominium_id = $1 ORDER BY code, id`, condoID)
+}, condoID string,
+) ([]domain.ShareInput, error) {
+	rows, err := q.QueryContext(
+		ctx,
+		`SELECT id, code, share_ppm FROM units WHERE condominium_id = $1 ORDER BY code, id`,
+		condoID,
+	)
 	if err != nil {
 		return nil, mapQuotaErr("list unit shares", err)
 	}
@@ -301,7 +342,10 @@ func unitShares(ctx context.Context, q interface {
 }
 
 // UnitReceivables returns every receivable of a unit with quota period info.
-func (s *QuotaStore) UnitReceivables(ctx context.Context, condoID, unitID string) ([]services.StatementRow, error) {
+func (s *QuotaStore) UnitReceivables(
+	ctx context.Context,
+	condoID, unitID string,
+) ([]services.StatementRow, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT fa.id, fa.condominium_id, fa.title, fa.category, fa.amount_cents, fa.due_date,
 			fa.status, fa.settlement_date, fa.unit_id,
@@ -324,8 +368,10 @@ func (s *QuotaStore) UnitReceivables(ctx context.Context, condoID, unitID string
 		var ps, os periodScan
 		var ls lateFeeScan
 		var code string
-		dest := append([]any{&a.ID, &a.CondominiumID, &a.Title, &a.Category, &a.AmountCents, &a.DueDate,
-			&a.Status, &settlement, &a.UnitID, &r.IsQuota}, ps.dest()...)
+		dest := append([]any{
+			&a.ID, &a.CondominiumID, &a.Title, &a.Category, &a.AmountCents, &a.DueDate,
+			&a.Status, &settlement, &a.UnitID, &r.IsQuota,
+		}, ps.dest()...)
 		dest = append(append(append(dest, &code), ls.dest()...), os.dest()...)
 		if err := rows.Scan(dest...); err != nil {
 			return nil, err
@@ -347,7 +393,10 @@ func (s *QuotaStore) UnitReceivables(ctx context.Context, condoID, unitID string
 }
 
 // ReceiptData returns a receivable joined with condominium, unit and quota data.
-func (s *QuotaStore) ReceiptData(ctx context.Context, condoID, accountID string) (services.ReceiptRow, error) {
+func (s *QuotaStore) ReceiptData(
+	ctx context.Context,
+	condoID, accountID string,
+) (services.ReceiptRow, error) {
 	var r services.ReceiptRow
 	var unitID, unitCode, status, cur sql.NullString
 	var settlement sql.NullTime
@@ -355,9 +404,13 @@ func (s *QuotaStore) ReceiptData(ctx context.Context, condoID, accountID string)
 	var isQuota bool
 	var ps, os periodScan
 	var ls lateFeeScan
-	dest := append([]any{&r.AccountID, &r.CondominiumName, &cur, &unitID, &unitCode, &r.Title,
-		&r.AmountCents, &status, &settlement, &isQuota}, ps.dest()...)
-	err := s.db.QueryRowContext(ctx, `
+	dest := append([]any{
+		&r.AccountID, &r.CondominiumName, &cur, &unitID, &unitCode, &r.Title,
+		&r.AmountCents, &status, &settlement, &isQuota,
+	}, ps.dest()...)
+	err := s.db.QueryRowContext(
+		ctx,
+		`
 		SELECT fa.id, c.name, c.currency, fa.unit_id, u.code, fa.title, fa.amount_cents,
 			fa.status, fa.settlement_date,
 			qc.id IS NOT NULL, `+periodCols+`, qc.base_cents, qc.reserve_cents, `+lateFeeCols+`, `+originCols+`
@@ -367,7 +420,9 @@ func (s *QuotaStore) ReceiptData(ctx context.Context, condoID, accountID string)
 		LEFT JOIN quota_charges qc ON qc.finance_account_id = fa.id
 		LEFT JOIN quota_issuances i ON i.id = qc.issuance_id`+periodJoins+originJoins+`
 		WHERE fa.condominium_id = $1 AND fa.id = $2 AND fa.account_type = 'receivable'`,
-		condoID, accountID).Scan(append(append(append(dest, &base, &reserve), ls.dest()...), os.dest()...)...)
+		condoID,
+		accountID,
+	).Scan(append(append(append(dest, &base, &reserve), ls.dest()...), os.dest()...)...)
 	if err != nil {
 		return services.ReceiptRow{}, mapQuotaErr("receipt data", err)
 	}
@@ -392,7 +447,13 @@ func (s *QuotaStore) ReceiptData(ctx context.Context, condoID, accountID string)
 // CardData returns the dashboard rows (unit-scoped quota figures and today's
 // approved budget). The condominium-wide debtors aggregate runs only when
 // includeDebtors is true (syndic viewer); otherwise the debtor fields stay zero.
-func (s *QuotaStore) CardData(ctx context.Context, condoID string, unitIDs []string, today time.Time, includeDebtors bool) (services.CardRows, error) {
+func (s *QuotaStore) CardData(
+	ctx context.Context,
+	condoID string,
+	unitIDs []string,
+	today time.Time,
+	includeDebtors bool,
+) (services.CardRows, error) {
 	var out services.CardRows
 	if len(unitIDs) > 0 {
 		var amount sql.NullInt64
@@ -444,7 +505,10 @@ func (s *QuotaStore) CardData(ctx context.Context, condoID string, unitIDs []str
 
 // QuotaPeriods returns, for those of the account ids that are quota
 // receivables (FR-16), the period and unit code to display, in one query.
-func (s *QuotaStore) QuotaPeriods(ctx context.Context, ids []string) (map[string]domain.QuotaPeriod, error) {
+func (s *QuotaStore) QuotaPeriods(
+	ctx context.Context,
+	ids []string,
+) (map[string]domain.QuotaPeriod, error) {
 	out := map[string]domain.QuotaPeriod{}
 	if len(ids) == 0 {
 		return out, nil
@@ -474,14 +538,15 @@ func (s *QuotaStore) QuotaPeriods(ctx context.Context, ids []string) (map[string
 
 // budgetTx is the part of the budget lock shared by the edit and issue views.
 type budgetTx struct {
-	ctx     context.Context //nolint:containedctx // the contract's callbacks carry no ctx; this is the transaction's
+	ctx     context.Context
 	tx      *sql.Tx
 	condoID string
-	budget  services.Budget
 	lines   []services.BudgetLine
+	budget  services.Budget
 }
 
-func (t *budgetTx) Budget() services.Budget      { return t.budget }
+func (t *budgetTx) Budget() services.Budget { return t.budget }
+
 func (t *budgetTx) Lines() []services.BudgetLine { return t.lines }
 
 func (t *budgetTx) reloadLines() error {
@@ -494,7 +559,10 @@ func (t *budgetTx) reloadLines() error {
 }
 
 // lockBudget starts a transaction and locks the budget row FOR UPDATE.
-func (s *QuotaStore) lockBudget(ctx context.Context, condoID, budgetID string) (*sql.Tx, *budgetTx, error) {
+func (s *QuotaStore) lockBudget(
+	ctx context.Context,
+	condoID, budgetID string,
+) (*sql.Tx, *budgetTx, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("begin locked budget: %w", err)
@@ -516,7 +584,8 @@ func (s *QuotaStore) lockBudget(ctx context.Context, condoID, budgetID string) (
 
 // WithLockedBudget runs fn in a transaction holding the budget row lock.
 func (s *QuotaStore) WithLockedBudget(ctx context.Context, condoID, budgetID string,
-	fn func(ctx context.Context, b services.LockedBudget) error) error {
+	fn func(ctx context.Context, b services.LockedBudget) error,
+) error {
 	tx, bt, err := s.lockBudget(ctx, condoID, budgetID)
 	if err != nil {
 		return err
@@ -534,7 +603,8 @@ func (s *QuotaStore) WithLockedBudget(ctx context.Context, condoID, budgetID str
 // WithLockedIssue runs fn in a transaction holding the budget row lock, with
 // the issue-only write surface.
 func (s *QuotaStore) WithLockedIssue(ctx context.Context, condoID, budgetID string,
-	fn func(ctx context.Context, b services.LockedIssue) error) error {
+	fn func(ctx context.Context, b services.LockedIssue) error,
+) error {
 	tx, bt, err := s.lockBudget(ctx, condoID, budgetID)
 	if err != nil {
 		return err
@@ -553,7 +623,11 @@ func (s *QuotaStore) WithLockedIssue(ctx context.Context, condoID, budgetID stri
 type lockedBudget struct{ *budgetTx }
 
 func (l *lockedBudget) touch() error {
-	_, err := l.tx.ExecContext(l.ctx, `UPDATE quota_budgets SET updated_at = now() WHERE id = $1`, l.budget.ID)
+	_, err := l.tx.ExecContext(
+		l.ctx,
+		`UPDATE quota_budgets SET updated_at = now() WHERE id = $1`,
+		l.budget.ID,
+	)
 	return err
 }
 
@@ -626,9 +700,11 @@ func (l *lockedBudget) SetStatus(status domain.BudgetStatus) error {
 
 func (l *lockedBudget) HasActiveIssuance() (bool, error) {
 	var has bool
-	err := l.tx.QueryRowContext(l.ctx,
+	err := l.tx.QueryRowContext(
+		l.ctx,
 		`SELECT EXISTS (SELECT 1 FROM quota_issuances WHERE budget_id = $1 AND status = 'issued' AND extraordinary_id IS NULL)`,
-		l.budget.ID).Scan(&has)
+		l.budget.ID,
+	).Scan(&has)
 	if err != nil {
 		return false, mapQuotaErr("active issuance check", err)
 	}
@@ -644,11 +720,20 @@ func (l *lockedIssue) Shares() ([]domain.ShareInput, error) {
 
 func (l *lockedIssue) InsertIssuance(in services.NewIssuance) (string, bool, error) {
 	var id string
-	err := l.tx.QueryRowContext(l.ctx, `
+	err := l.tx.QueryRowContext(
+		l.ctx,
+		`
 		INSERT INTO quota_issuances (condominium_id, budget_id, period_index, total_cents, base_cents, reserve_cents, created_by)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		ON CONFLICT DO NOTHING RETURNING id`,
-		l.condoID, l.budget.ID, in.PeriodIndex, in.TotalCents, in.BaseCents, in.ReserveCents, in.CreatedBy).Scan(&id)
+		l.condoID,
+		l.budget.ID,
+		in.PeriodIndex,
+		in.TotalCents,
+		in.BaseCents,
+		in.ReserveCents,
+		in.CreatedBy,
+	).Scan(&id)
 	if err == nil {
 		return id, true, nil
 	}
@@ -670,7 +755,13 @@ func (l *lockedIssue) InsertCharges(issuanceID string, charges []services.NewCha
 
 // insertCharges creates, for each charge, a pending receivable of the category
 // plus its quota_charges row (frozen share, base and reserve parts).
-func insertCharges(ctx context.Context, tx *sql.Tx, condoID, issuanceID string, category domain.Category, charges []services.NewCharge) error {
+func insertCharges(
+	ctx context.Context,
+	tx *sql.Tx,
+	condoID, issuanceID string,
+	category domain.Category,
+	charges []services.NewCharge,
+) error {
 	for _, c := range charges {
 		accID, err := insertAccount(ctx, tx, domain.FinancialAccount{
 			CondominiumID: condoID, Type: domain.AccountTypeReceivable, Title: c.Title,
@@ -693,7 +784,8 @@ func insertCharges(ctx context.Context, tx *sql.Tx, condoID, issuanceID string, 
 // WithLockedIssuance runs fn in a transaction holding the issuance row lock
 // (and nothing else: the budget is only read, never locked).
 func (s *QuotaStore) WithLockedIssuance(ctx context.Context, condoID, issuanceID string,
-	fn func(ctx context.Context, i services.LockedIssuance) error) error {
+	fn func(ctx context.Context, i services.LockedIssuance) error,
+) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin locked issuance: %w", err)
@@ -723,7 +815,7 @@ func (s *QuotaStore) WithLockedIssuance(ctx context.Context, condoID, issuanceID
 }
 
 type lockedIssuance struct {
-	ctx     context.Context //nolint:containedctx // see budgetTx
+	ctx     context.Context
 	tx      *sql.Tx
 	condoID string
 	iss     services.IssuanceSummary

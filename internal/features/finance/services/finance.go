@@ -43,15 +43,11 @@ var (
 
 // AccountRow is an account annotated for the generic list.
 type AccountRow struct {
-	Account domain.FinancialAccount
-	// IsQuota is true when the account is a quota receivable (FR-16).
-	IsQuota bool
-	// Period is the quota period and unit, set when IsQuota (display-time i18n).
-	Period domain.QuotaPeriod
-	// IsLateFee is true for a late fee receivable; LateFeeOrigin is then the
-	// quota it comes from and its stored breakdown (R2).
-	IsLateFee     bool
+	Account       domain.FinancialAccount
+	Period        domain.QuotaPeriod
 	LateFeeOrigin domain.LateFeeOrigin
+	IsQuota       bool
+	IsLateFee     bool
 }
 
 // AccountInput is a validated create/edit payload. Amount and dates are the
@@ -101,7 +97,10 @@ func (s *FinanceService) IsLateFeeAccount(ctx context.Context, accountID string)
 
 // LateFeeOrigin returns the origin quota and breakdown of one late fee account;
 // ok is false when the account is not a late fee or LateFeeLinks is not wired.
-func (s *FinanceService) LateFeeOrigin(ctx context.Context, accountID string) (domain.LateFeeOrigin, bool, error) {
+func (s *FinanceService) LateFeeOrigin(
+	ctx context.Context,
+	accountID string,
+) (domain.LateFeeOrigin, bool, error) {
 	if s.LateFeeLinks == nil {
 		return domain.LateFeeOrigin{}, false, nil
 	}
@@ -116,7 +115,10 @@ func (s *FinanceService) LateFeeOrigin(ctx context.Context, accountID string) (d
 // QuotaPeriod returns the quota metadata of one account. ok is false when the
 // account is not linked to a quota or when QuotaLinks is not wired (nil-safe).
 // Callers pass an account they already loaded for their condominium.
-func (s *FinanceService) QuotaPeriod(ctx context.Context, accountID string) (domain.QuotaPeriod, bool, error) {
+func (s *FinanceService) QuotaPeriod(
+	ctx context.Context,
+	accountID string,
+) (domain.QuotaPeriod, bool, error) {
 	if s.QuotaLinks == nil {
 		return domain.QuotaPeriod{}, false, nil
 	}
@@ -141,7 +143,11 @@ func (s *FinanceService) IsQuotaAccount(ctx context.Context, accountID string) (
 }
 
 // ListAccountsWithFlags is ListAccounts annotated with IsQuota using one batch lookup.
-func (s *FinanceService) ListAccountsWithFlags(ctx context.Context, condominiumID string, f AccountFilter) ([]AccountRow, error) {
+func (s *FinanceService) ListAccountsWithFlags(
+	ctx context.Context,
+	condominiumID string,
+	f AccountFilter,
+) ([]AccountRow, error) {
 	accs, err := s.Accounts.List(ctx, condominiumID, f)
 	if err != nil {
 		return nil, err
@@ -151,7 +157,12 @@ func (s *FinanceService) ListAccountsWithFlags(ctx context.Context, condominiumI
 
 // ListAccountsPageWithFlags pages the accounts in the database first, then
 // annotates only the page's rows with the quota and late fee flags.
-func (s *FinanceService) ListAccountsPageWithFlags(ctx context.Context, condominiumID string, f AccountFilter, requested int) ([]AccountRow, pagination.Page, error) {
+func (s *FinanceService) ListAccountsPageWithFlags(
+	ctx context.Context,
+	condominiumID string,
+	f AccountFilter,
+	requested int,
+) ([]AccountRow, pagination.Page, error) {
 	accs, page, err := s.Accounts.ListPage(ctx, condominiumID, f, requested)
 	if err != nil {
 		return nil, pagination.Page{}, err
@@ -164,7 +175,10 @@ func (s *FinanceService) ListAccountsPageWithFlags(ctx context.Context, condomin
 }
 
 // annotate adds the quota and late fee flags to accs with one batch lookup each.
-func (s *FinanceService) annotate(ctx context.Context, accs []domain.FinancialAccount) ([]AccountRow, error) {
+func (s *FinanceService) annotate(
+	ctx context.Context,
+	accs []domain.FinancialAccount,
+) ([]AccountRow, error) {
 	var err error
 	rows := make([]AccountRow, len(accs))
 	var quota map[string]domain.QuotaPeriod
@@ -198,7 +212,11 @@ func (s *FinanceService) annotate(ctx context.Context, accs []domain.FinancialAc
 // CreateAccount validates and stores a new account. Initial status is
 // pending by default; creating as settled requires the transaction date
 // (clarification session 2026-08-23).
-func (s *FinanceService) CreateAccount(ctx context.Context, actorID, condominiumID string, in AccountInput) (domain.FinancialAccount, error) {
+func (s *FinanceService) CreateAccount(
+	ctx context.Context,
+	actorID, condominiumID string,
+	in AccountInput,
+) (domain.FinancialAccount, error) {
 	acc, err := s.validateAndBuild(ctx, condominiumID, "", in)
 	if err != nil {
 		return domain.FinancialAccount{}, err
@@ -218,7 +236,11 @@ func (s *FinanceService) CreateAccount(ctx context.Context, actorID, condominium
 }
 
 // EditAccount updates an editable (pending/overdue) account's fields.
-func (s *FinanceService) EditAccount(ctx context.Context, actorID, accountID, condominiumID string, in AccountInput) error {
+func (s *FinanceService) EditAccount(
+	ctx context.Context,
+	actorID, accountID, condominiumID string,
+	in AccountInput,
+) error {
 	existing, err := s.Accounts.GetByID(ctx, accountID)
 	if err != nil {
 		return err
@@ -256,7 +278,10 @@ func (s *FinanceService) EditAccount(ctx context.Context, actorID, accountID, co
 
 // SettleAccount marks an account as settled, requiring the transaction date
 // (FR-010).
-func (s *FinanceService) SettleAccount(ctx context.Context, actorID, accountID, condominiumID, settlementDate string) error {
+func (s *FinanceService) SettleAccount(
+	ctx context.Context,
+	actorID, accountID, condominiumID, settlementDate string,
+) error {
 	existing, err := s.Accounts.GetByID(ctx, accountID)
 	if err != nil {
 		return err
@@ -286,7 +311,10 @@ func (s *FinanceService) SettleAccount(ctx context.Context, actorID, accountID, 
 }
 
 // CancelAccount marks a pending/overdue account as canceled (FR-019).
-func (s *FinanceService) CancelAccount(ctx context.Context, actorID, accountID, condominiumID string) error {
+func (s *FinanceService) CancelAccount(
+	ctx context.Context,
+	actorID, accountID, condominiumID string,
+) error {
 	existing, err := s.Accounts.GetByID(ctx, accountID)
 	if err != nil {
 		return err
@@ -329,19 +357,31 @@ func (s *FinanceService) CancelAccount(ctx context.Context, actorID, accountID, 
 }
 
 // ListAccounts returns the condominium's accounts matching the filter.
-func (s *FinanceService) ListAccounts(ctx context.Context, condominiumID string, f AccountFilter) ([]domain.FinancialAccount, error) {
+func (s *FinanceService) ListAccounts(
+	ctx context.Context,
+	condominiumID string,
+	f AccountFilter,
+) ([]domain.FinancialAccount, error) {
 	return s.Accounts.List(ctx, condominiumID, f)
 }
 
 // Summary returns the dashboard projection for the month (FR-013).
-func (s *FinanceService) Summary(ctx context.Context, condominiumID string, month time.Time) (MonthSummary, error) {
+func (s *FinanceService) Summary(
+	ctx context.Context,
+	condominiumID string,
+	month time.Time,
+) (MonthSummary, error) {
 	return s.Summaries.SummaryForMonth(ctx, condominiumID, month)
 }
 
 // validateAndBuild validates an AccountInput and produces a
 // domain.FinancialAccount. On edit the account type is taken from existingID's
 // account so the type can never change.
-func (s *FinanceService) validateAndBuild(ctx context.Context, condominiumID, existingID string, in AccountInput) (domain.FinancialAccount, error) {
+func (s *FinanceService) validateAndBuild(
+	ctx context.Context,
+	condominiumID, existingID string,
+	in AccountInput,
+) (domain.FinancialAccount, error) {
 	accType := in.Type
 	if existingID != "" {
 		existing, err := s.Accounts.GetByID(ctx, existingID)
@@ -435,7 +475,10 @@ func (s *FinanceService) validateAndBuild(ctx context.Context, condominiumID, ex
 	return acc, nil
 }
 
-func (s *FinanceService) unitInCondominium(ctx context.Context, unitID, condominiumID string) (bool, error) {
+func (s *FinanceService) unitInCondominium(
+	ctx context.Context,
+	unitID, condominiumID string,
+) (bool, error) {
 	units, err := s.Units.ListUnitsForCondominium(ctx, condominiumID)
 	if err != nil {
 		return false, err

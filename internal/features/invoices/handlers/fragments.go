@@ -110,8 +110,7 @@ func (h *Handler) supplierInlinePOST(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := "suppliers.error.save_failed"
-	var fe domain.FieldErrors
-	if errors.As(err, &fe) {
+	if fe, ok := errors.AsType[domain.FieldErrors](err); ok {
 		for _, f := range []string{"name", "nif"} {
 			if k, ok := fe[f]; ok {
 				key = k

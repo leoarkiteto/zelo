@@ -28,9 +28,8 @@ type InvoiceService struct {
 	Invoices  InvoiceRepo
 	Suppliers SupplierRepo
 	Audit     AuditRecorder
-	// UploadDir is UPLOAD_DIR; files are stored under UploadDir/invoices.
-	UploadDir string
 	Now       func() time.Time
+	UploadDir string
 }
 
 func (s *InvoiceService) now() time.Time {
@@ -52,8 +51,7 @@ func regionOrDefault(r domain.FiscalRegion) domain.FiscalRegion {
 }
 
 func addFieldErrors(dst domain.FieldErrors, err error) bool {
-	var fe domain.FieldErrors
-	if errors.As(err, &fe) {
+	if fe, ok := errors.AsType[domain.FieldErrors](err); ok {
 		for k, v := range fe {
 			dst.Add(k, v)
 		}
@@ -64,14 +62,23 @@ func addFieldErrors(dst domain.FieldErrors, err error) bool {
 
 // Preview computes the totals of the form lines without persisting anything
 // (FR-13). Invalid input returns domain.FieldErrors.
-func (s *InvoiceService) Preview(region domain.FiscalRegion, lines []domain.Line, withholdingCents int64) (domain.Totals, error) {
+func (s *InvoiceService) Preview(
+	region domain.FiscalRegion,
+	lines []domain.Line,
+	withholdingCents int64,
+) (domain.Totals, error) {
 	return domain.ComputeTotals(regionOrDefault(region), lines, withholdingCents)
 }
 
 // prepare normalizes inv, validates it as a draft or a registration, resolves
 // the supplier within the condominium and sets the totals from the lines. The
 // returned error is domain.FieldErrors for anything the user can fix.
-func (s *InvoiceService) prepare(ctx context.Context, condoID string, inv domain.Invoice, register bool) (domain.Invoice, error) {
+func (s *InvoiceService) prepare(
+	ctx context.Context,
+	condoID string,
+	inv domain.Invoice,
+	register bool,
+) (domain.Invoice, error) {
 	inv.CondominiumID = condoID
 	inv.Number = domain.NormalizeNumber(inv.Number)
 	inv.FiscalRegion = regionOrDefault(inv.FiscalRegion)
@@ -141,7 +148,14 @@ func (s *InvoiceService) checkDuplicate(ctx context.Context, inv domain.Invoice)
 	if inv.SupplierID == "" || inv.Number == "" {
 		return nil
 	}
-	id, err := s.Invoices.FindDuplicate(ctx, inv.CondominiumID, inv.SupplierID, inv.DocumentType, inv.Number, inv.ID)
+	id, err := s.Invoices.FindDuplicate(
+		ctx,
+		inv.CondominiumID,
+		inv.SupplierID,
+		inv.DocumentType,
+		inv.Number,
+		inv.ID,
+	)
 	if errors.Is(err, repositories.ErrNotFound) {
 		return nil
 	}
@@ -153,8 +167,7 @@ func (s *InvoiceService) checkDuplicate(ctx context.Context, inv domain.Invoice)
 
 // mapSaveErr turns repository errors of a save into service errors.
 func mapSaveErr(err error) error {
-	var dup *repositories.DuplicateInvoiceError
-	if errors.As(err, &dup) {
+	if dup, ok := errors.AsType[*repositories.DuplicateInvoiceError](err); ok {
 		return &DuplicateInvoiceError{ExistingID: dup.ExistingID}
 	}
 	if errors.Is(err, repositories.ErrInvalidReference) {
@@ -164,18 +177,31 @@ func mapSaveErr(err error) error {
 }
 
 // SaveDraft creates a Rascunho (FR-20). It is idempotent by inv.IdempotencyKey.
-func (s *InvoiceService) SaveDraft(ctx context.Context, actorID, condoID string, inv domain.Invoice) (SaveResult, error) {
+func (s *InvoiceService) SaveDraft(
+	ctx context.Context,
+	actorID, condoID string,
+	inv domain.Invoice,
+) (SaveResult, error) {
 	return s.create(ctx, actorID, condoID, inv, false)
 }
 
 // Register creates a registered invoice with the full validation (FR-21). It
 // is idempotent by inv.IdempotencyKey (FR-24); a duplicate document key returns
 // a *DuplicateInvoiceError (FR-23).
-func (s *InvoiceService) Register(ctx context.Context, actorID, condoID string, inv domain.Invoice) (SaveResult, error) {
+func (s *InvoiceService) Register(
+	ctx context.Context,
+	actorID, condoID string,
+	inv domain.Invoice,
+) (SaveResult, error) {
 	return s.create(ctx, actorID, condoID, inv, true)
 }
 
-func (s *InvoiceService) create(ctx context.Context, actorID, condoID string, inv domain.Invoice, register bool) (SaveResult, error) {
+func (s *InvoiceService) create(
+	ctx context.Context,
+	actorID, condoID string,
+	inv domain.Invoice,
+	register bool,
+) (SaveResult, error) {
 	if inv.IdempotencyKey != "" {
 		id, err := s.Invoices.FindByIdempotencyKey(ctx, condoID, inv.IdempotencyKey)
 		if err == nil {
@@ -207,7 +233,13 @@ func (s *InvoiceService) create(ctx context.Context, actorID, condoID string, in
 	if register {
 		ev = model.AuditInvoiceRegistered
 	}
-	recordAudit(ctx, s.Audit, actorID, ev, map[string]any{"condominium_id": condoID, "invoice_id": id})
+	recordAudit(
+		ctx,
+		s.Audit,
+		actorID,
+		ev,
+		map[string]any{"condominium_id": condoID, "invoice_id": id},
+	)
 	return SaveResult{ID: id}, nil
 }
 
@@ -216,7 +248,12 @@ func (s *InvoiceService) create(ctx context.Context, actorID, condoID string, in
 // with the full validation. An edit of a registered invoice is always fully
 // validated. An annulled invoice returns domain.ErrAnnulled, and a new valor a
 // pagar below the amount already paid returns domain.ErrPayableBelowPaid.
-func (s *InvoiceService) Edit(ctx context.Context, actorID, condoID, id string, inv domain.Invoice, register bool) error {
+func (s *InvoiceService) Edit(
+	ctx context.Context,
+	actorID, condoID, id string,
+	inv domain.Invoice,
+	register bool,
+) error {
 	existing, err := s.Invoices.GetInvoice(ctx, condoID, id)
 	if err != nil {
 		return err
@@ -251,7 +288,13 @@ func (s *InvoiceService) Edit(ctx context.Context, actorID, condoID, id string, 
 	if wasDraft && register {
 		ev = model.AuditInvoiceRegistered
 	}
-	recordAudit(ctx, s.Audit, actorID, ev, map[string]any{"condominium_id": condoID, "invoice_id": id})
+	recordAudit(
+		ctx,
+		s.Audit,
+		actorID,
+		ev,
+		map[string]any{"condominium_id": condoID, "invoice_id": id},
+	)
 	return nil
 }
 
@@ -281,7 +324,11 @@ func (s *InvoiceService) Annul(ctx context.Context, actorID, condoID, id, reason
 // domain.ErrDraftNoPayments, an annulled invoice domain.ErrAnnulled, and an
 // over-payment without justification domain.ErrOverpayment. The date defaults
 // to today when zero.
-func (s *InvoiceService) AddPayment(ctx context.Context, actorID, condoID, invoiceID string, p domain.Payment) (domain.Payment, error) {
+func (s *InvoiceService) AddPayment(
+	ctx context.Context,
+	actorID, condoID, invoiceID string,
+	p domain.Payment,
+) (domain.Payment, error) {
 	errs := domain.FieldErrors{}
 	if !p.Method.Valid() {
 		errs.Add("method", domain.KeyRequired)
@@ -318,7 +365,11 @@ func (s *InvoiceService) AddPayment(ctx context.Context, actorID, condoID, invoi
 // The files are written before the repository takes the invoice lock and are
 // removed again if it fails. At most 10 files per invoice; the repository
 // enforces that under the lock.
-func (s *InvoiceService) AddAttachments(ctx context.Context, actorID, condoID, invoiceID string, files []*multipart.FileHeader) ([]domain.Attachment, error) {
+func (s *InvoiceService) AddAttachments(
+	ctx context.Context,
+	actorID, condoID, invoiceID string,
+	files []*multipart.FileHeader,
+) ([]domain.Attachment, error) {
 	if len(files) == 0 {
 		return nil, ErrNoFiles
 	}
@@ -375,7 +426,10 @@ func (s *InvoiceService) AddAttachments(ctx context.Context, actorID, condoID, i
 
 // RemoveAttachment deletes an attachment row under the invoice lock and, once
 // that commit succeeded, its stored file.
-func (s *InvoiceService) RemoveAttachment(ctx context.Context, actorID, condoID, invoiceID, attID string) error {
+func (s *InvoiceService) RemoveAttachment(
+	ctx context.Context,
+	actorID, condoID, invoiceID, attID string,
+) error {
 	a, err := s.Invoices.RemoveAttachment(ctx, condoID, invoiceID, attID)
 	if err != nil {
 		return err
@@ -395,7 +449,10 @@ func (s *InvoiceService) RemoveAttachment(ctx context.Context, actorID, condoID,
 // that the attachment belongs to the invoice of the condominium; any other
 // condominium, invoice or traversal attempt is ErrNotFound. The caller closes
 // the file.
-func (s *InvoiceService) OpenAttachment(ctx context.Context, condoID, invoiceID, attID string) (*os.File, domain.Attachment, error) {
+func (s *InvoiceService) OpenAttachment(
+	ctx context.Context,
+	condoID, invoiceID, attID string,
+) (*os.File, domain.Attachment, error) {
 	a, err := s.Invoices.GetAttachment(ctx, condoID, invoiceID, attID)
 	if err != nil {
 		return nil, domain.Attachment{}, err
@@ -418,6 +475,10 @@ func (s *InvoiceService) Get(ctx context.Context, condoID, id string) (domain.In
 
 // List returns the invoices of the condominium matching the filter, with the
 // totals of the whole filtered set.
-func (s *InvoiceService) List(ctx context.Context, condoID string, f domain.ListFilter) (domain.ListResult, error) {
+func (s *InvoiceService) List(
+	ctx context.Context,
+	condoID string,
+	f domain.ListFilter,
+) (domain.ListResult, error) {
 	return s.Invoices.List(ctx, condoID, f)
 }

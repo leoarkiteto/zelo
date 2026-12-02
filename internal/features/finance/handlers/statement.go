@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -41,16 +42,31 @@ func renderQuotaError(w http.ResponseWriter, r *http.Request, err error) {
 	locale := i18n.LanguageFrom(r.Context())
 	switch {
 	case errors.Is(err, services.ErrForbidden):
-		httpx.RenderError(w, r, http.StatusForbidden, i18n.T(locale, "finance.overview.no_access_text"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusForbidden,
+			i18n.T(locale, "finance.overview.no_access_text"),
+		)
 	case errors.Is(err, services.ErrNotFound):
 		httpx.RenderError(w, r, http.StatusNotFound, i18n.T(locale, "quotas.error.not_found"))
 	default:
 		log.Printf("finance quotas: %v", err)
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "finance.error.load"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "finance.error.load"),
+		)
 	}
 }
 
-func (h *Handler) statementRows(ctx context.Context, locale i18n.Language, rows []services.StatementRow, settled bool) []financetemplates.StatementRowView {
+func (h *Handler) statementRows(
+	ctx context.Context,
+	locale i18n.Language,
+	rows []services.StatementRow,
+	settled bool,
+) []financetemplates.StatementRowView {
 	now := h.now()
 	out := make([]financetemplates.StatementRowView, 0, len(rows))
 	for _, row := range rows {
@@ -84,12 +100,26 @@ func (h *Handler) statementRows(ctx context.Context, locale i18n.Language, rows 
 func (h *Handler) myChargesGET(w http.ResponseWriter, r *http.Request) {
 	sess := httpx.CurrentSession(r)
 	locale := i18n.LanguageFrom(r.Context())
-	shell, err := httpx.ShellDataWithRoles(r, "/finance/my-charges", middleware.RolesFrom(r.Context()))
+	shell, err := httpx.ShellDataWithRoles(
+		r,
+		"/finance/my-charges",
+		middleware.RolesFrom(r.Context()),
+	)
 	if err != nil {
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "finance.error.load_session"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "finance.error.load_session"),
+		)
 		return
 	}
-	st, err := h.deps.Quotas.Statement(r.Context(), viewer(r), sess.CondominiumID, r.URL.Query().Get("unit"))
+	st, err := h.deps.Quotas.Statement(
+		r.Context(),
+		viewer(r),
+		sess.CondominiumID,
+		r.URL.Query().Get("unit"),
+	)
 	data := financetemplates.StatementPageData{Shell: shell, Locale: locale}
 	switch {
 	case errors.Is(err, services.ErrNoUnit):
@@ -102,9 +132,7 @@ func (h *Handler) myChargesGET(w http.ResponseWriter, r *http.Request) {
 		data.UnitID, data.UnitCode = st.Unit.ID, st.Unit.Code
 		data.Units = financetemplates.UnitOptions(st.Units)
 		q := url.Values{}
-		for k, v := range r.URL.Query() {
-			q[k] = v
-		}
+		maps.Copy(q, r.URL.Query())
 		q.Set("unit", st.Unit.ID)
 		pending, pp := pagination.Slice(st.Pending, pagination.Parse(q.Get("pending_page")))
 		settled, sp := pagination.Slice(st.Settled, pagination.Parse(q.Get("settled_page")))
@@ -114,7 +142,13 @@ func (h *Handler) myChargesGET(w http.ResponseWriter, r *http.Request) {
 		data.Canceled = h.statementRows(ctx, locale, canceled, false)
 		data.PendingPagination = molecules.PaginationFrom(locale, pp, r.URL.Path, q, "pending_page")
 		data.SettledPagination = molecules.PaginationFrom(locale, sp, r.URL.Path, q, "settled_page")
-		data.CanceledPagination = molecules.PaginationFrom(locale, cp, r.URL.Path, q, "canceled_page")
+		data.CanceledPagination = molecules.PaginationFrom(
+			locale,
+			cp,
+			r.URL.Path,
+			q,
+			"canceled_page",
+		)
 		data.PendingTotal = financetemplates.Money(ctx, locale, st.PendingTotalCents)
 		data.OverdueTotal = financetemplates.Money(ctx, locale, st.OverdueTotalCents)
 		data.OverdueCount = st.OverdueCount
@@ -131,9 +165,18 @@ func (h *Handler) reciboGET(w http.ResponseWriter, r *http.Request) {
 		renderQuotaError(w, r, err)
 		return
 	}
-	shell, err := httpx.ShellDataWithRoles(r, "/finance/my-charges", middleware.RolesFrom(r.Context()))
+	shell, err := httpx.ShellDataWithRoles(
+		r,
+		"/finance/my-charges",
+		middleware.RolesFrom(r.Context()),
+	)
 	if err != nil {
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "finance.error.load_session"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "finance.error.load_session"),
+		)
 		return
 	}
 	cur := rec.Currency
@@ -224,10 +267,16 @@ func (h *Handler) quotasCardGET(w http.ResponseWriter, r *http.Request) {
 			v.PeriodLabel = financetemplates.QuotaPeriodText(locale, sc.Period)
 		}
 		if sc.HasBudget {
-			v.PreviewHref = "/finance/budgets/" + sc.BudgetID + "/issuances/" + strconv.Itoa(sc.PeriodIndex) + "/preview"
+			v.PreviewHref = "/finance/budgets/" + sc.BudgetID + "/issuances/" + strconv.Itoa(
+				sc.PeriodIndex,
+			) + "/preview"
 		}
 		if sc.DebtorUnits > 0 {
-			v.DebtorsLine = financetemplates.DebtorsLine(locale, sc.DebtorUnits, financetemplates.Money(r.Context(), locale, sc.DebtorTotalCents))
+			v.DebtorsLine = financetemplates.DebtorsLine(
+				locale,
+				sc.DebtorUnits,
+				financetemplates.Money(r.Context(), locale, sc.DebtorTotalCents),
+			)
 		}
 		if sc.Issued {
 			v.Progress = financetemplates.SettledProgress(locale, sc.SettledCount, sc.ChargeCount)

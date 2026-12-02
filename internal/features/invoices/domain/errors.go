@@ -76,8 +76,7 @@ var (
 // ErrorKey returns the i18n key carried by err, or "" when err is not a
 // domain error. A FieldErrors value has no single key and returns "".
 func ErrorKey(err error) string {
-	var ke *keyError
-	if errors.As(err, &ke) {
+	if ke, ok := errors.AsType[*keyError](err); ok {
 		return ke.key
 	}
 	return ""

@@ -74,7 +74,7 @@ func ParseQuantityMilli(lang i18n.Language, s string) (int64, error) {
 	}
 	n *= 1000
 	f := (frac + "000")[:3]
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		n += int64(f[i]-'0') * []int64{100, 10, 1}[i]
 	}
 	return n, nil

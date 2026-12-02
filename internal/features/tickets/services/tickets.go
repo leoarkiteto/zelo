@@ -49,7 +49,11 @@ type TicketService struct {
 
 // CreateTicket validates and stores a new ticket (FR-001..FR-003). The unit is
 // captured from the author's active unit; users without one get ErrNoUnit.
-func (s *TicketService) CreateTicket(ctx context.Context, actorID, condominiumID string, in TicketInput) (domain.Ticket, error) {
+func (s *TicketService) CreateTicket(
+	ctx context.Context,
+	actorID, condominiumID string,
+	in TicketInput,
+) (domain.Ticket, error) {
 	if !in.Category.Valid() {
 		return domain.Ticket{}, ErrInvalidCategory
 	}
@@ -86,7 +90,10 @@ func (s *TicketService) CreateTicket(ctx context.Context, actorID, condominiumID
 }
 
 // ReplyToTicket attaches a syndic reply to an open ticket (FR-006, FR-008).
-func (s *TicketService) ReplyToTicket(ctx context.Context, actorID, ticketID, condominiumID, content string) error {
+func (s *TicketService) ReplyToTicket(
+	ctx context.Context,
+	actorID, ticketID, condominiumID, content string,
+) error {
 	existing, err := s.Tickets.GetByID(ctx, ticketID)
 	if err != nil {
 		return err
@@ -114,7 +121,10 @@ func (s *TicketService) ReplyToTicket(ctx context.Context, actorID, ticketID, co
 
 // CloseTicket closes an open ticket, recording the closing actor and date
 // (FR-007, FR-008). Closing without a prior reply is allowed.
-func (s *TicketService) CloseTicket(ctx context.Context, actorID, ticketID, condominiumID string) error {
+func (s *TicketService) CloseTicket(
+	ctx context.Context,
+	actorID, ticketID, condominiumID string,
+) error {
 	existing, err := s.Tickets.GetByID(ctx, ticketID)
 	if err != nil {
 		return err
@@ -134,23 +144,39 @@ func (s *TicketService) CloseTicket(ctx context.Context, actorID, ticketID, cond
 }
 
 // ListMine returns the current user's own tickets, newest first (FR-009).
-func (s *TicketService) ListMine(ctx context.Context, userID, condominiumID string) ([]domain.Ticket, error) {
+func (s *TicketService) ListMine(
+	ctx context.Context,
+	userID, condominiumID string,
+) ([]domain.Ticket, error) {
 	return s.Tickets.ListMine(ctx, condominiumID, userID)
 }
 
 // ListInbox returns a condominium's tickets, optionally filtered by status
 // (FR-005).
-func (s *TicketService) ListInbox(ctx context.Context, condominiumID string, status domain.TicketStatus) ([]domain.Ticket, error) {
+func (s *TicketService) ListInbox(
+	ctx context.Context,
+	condominiumID string,
+	status domain.TicketStatus,
+) ([]domain.Ticket, error) {
 	return s.Tickets.ListInbox(ctx, condominiumID, status)
 }
 
 // ListMinePage returns one page of the current user's own tickets.
-func (s *TicketService) ListMinePage(ctx context.Context, userID, condominiumID string, requested int) ([]domain.Ticket, pagination.Page, error) {
+func (s *TicketService) ListMinePage(
+	ctx context.Context,
+	userID, condominiumID string,
+	requested int,
+) ([]domain.Ticket, pagination.Page, error) {
 	return s.Tickets.ListMinePage(ctx, condominiumID, userID, requested)
 }
 
 // ListInboxPage returns one page of the inbox, optionally filtered by status.
-func (s *TicketService) ListInboxPage(ctx context.Context, condominiumID string, status domain.TicketStatus, requested int) ([]domain.Ticket, pagination.Page, error) {
+func (s *TicketService) ListInboxPage(
+	ctx context.Context,
+	condominiumID string,
+	status domain.TicketStatus,
+	requested int,
+) ([]domain.Ticket, pagination.Page, error) {
 	return s.Tickets.ListInboxPage(ctx, condominiumID, status, requested)
 }
 
@@ -160,6 +186,9 @@ func (s *TicketService) GetTicket(ctx context.Context, ticketID string) (domain.
 }
 
 // ListReplies returns a ticket's replies in chronological order.
-func (s *TicketService) ListReplies(ctx context.Context, ticketID string) ([]domain.TicketReply, error) {
+func (s *TicketService) ListReplies(
+	ctx context.Context,
+	ticketID string,
+) ([]domain.TicketReply, error) {
 	return s.Tickets.ListReplies(ctx, ticketID)
 }

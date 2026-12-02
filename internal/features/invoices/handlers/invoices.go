@@ -67,19 +67,17 @@ func (h *Handler) listGET(w http.ResponseWriter, r *http.Request) {
 
 // formState is everything the invoice form page renders.
 type formState struct {
-	Edit    bool
-	ID      string
-	State   domain.State
-	Values  templates.FormValues
-	Lines   []templates.LineForm
-	Errors  domain.FieldErrors
-	Message string // page-level error, already translated
-	// DuplicateID, when set, adds a link to the existing invoice (FR-23).
+	Errors      domain.FieldErrors
+	ID          string
+	State       domain.State
+	Message     string
 	DuplicateID string
-	Summary     templates.SummaryData
-
+	Values      templates.FormValues
+	Lines       []templates.LineForm
 	Payments    []domain.Payment
 	Attachments []domain.Attachment
+	Summary     templates.SummaryData
+	Edit        bool
 }
 
 // renderForm renders the full create or edit page with the given status.
@@ -139,8 +137,7 @@ func (h *Handler) summaryFromForm(r *http.Request, pf *parsedForm) templates.Sum
 	}
 	totals, err := h.deps.Invoices.Preview(pf.Region, pf.Invoice.Lines, pf.Withholding)
 	if err != nil {
-		var fe domain.FieldErrors
-		if errors.As(err, &fe) {
+		if fe, ok := errors.AsType[domain.FieldErrors](err); ok {
 			sd.Error = firstMessage(pf.Locale, fe)
 		} else {
 			sd.Error = tr(r, "invoices.error.save_failed")
@@ -166,7 +163,11 @@ func (h *Handler) newGET(w http.ResponseWriter, r *http.Request) {
 }
 
 // formErrorState re-renders the posted form: input preserved, inline errors.
-func (h *Handler) formErrorState(r *http.Request, pf *parsedForm, errs domain.FieldErrors) formState {
+func (h *Handler) formErrorState(
+	r *http.Request,
+	pf *parsedForm,
+	errs domain.FieldErrors,
+) formState {
 	return formState{
 		Values:  pf.Values,
 		Lines:   pf.Lines,
@@ -178,7 +179,13 @@ func (h *Handler) formErrorState(r *http.Request, pf *parsedForm, errs domain.Fi
 // saveError maps a failed create or edit to a response: validation errors and
 // rule violations re-render the form with 422, a duplicate adds the link to the
 // existing invoice, and anything else is a server error.
-func (h *Handler) saveError(w http.ResponseWriter, r *http.Request, pf *parsedForm, st formState, err error) {
+func (h *Handler) saveError(
+	w http.ResponseWriter,
+	r *http.Request,
+	_ *parsedForm,
+	st formState,
+	err error,
+) {
 	var dup *services.DuplicateInvoiceError
 	var fe domain.FieldErrors
 	switch {
@@ -351,7 +358,13 @@ type viewState struct {
 	Flash         string
 }
 
-func (h *Handler) renderView(w http.ResponseWriter, r *http.Request, status int, inv domain.Invoice, vs viewState) {
+func (h *Handler) renderView(
+	w http.ResponseWriter,
+	r *http.Request,
+	status int,
+	inv domain.Invoice,
+	vs viewState,
+) {
 	sh, err := shell(r, listPath)
 	if err != nil {
 		serverError(w, r, "shell", err, "invoices.error.load_failed")
@@ -387,7 +400,16 @@ func (h *Handler) viewGET(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.renderView(w, r, http.StatusOK, inv, viewState{
-		Flash: flashText(r, "invoices.flash.", "saved", "registered", "annulled", "payment_added", "attachment_added", "attachment_removed"),
+		Flash: flashText(
+			r,
+			"invoices.flash.",
+			"saved",
+			"registered",
+			"annulled",
+			"payment_added",
+			"attachment_added",
+			"attachment_removed",
+		),
 	})
 }
 
@@ -420,7 +442,13 @@ func (h *Handler) annulPOST(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if reason == "" {
-		h.renderView(w, r, http.StatusUnprocessableEntity, inv, viewState{AnnulError: domain.KeyAnnulReasonRequired})
+		h.renderView(
+			w,
+			r,
+			http.StatusUnprocessableEntity,
+			inv,
+			viewState{AnnulError: domain.KeyAnnulReasonRequired},
+		)
 		return
 	}
 	err = h.deps.Invoices.Annul(r.Context(), user, condo, id, reason)
@@ -430,9 +458,21 @@ func (h *Handler) annulPOST(w http.ResponseWriter, r *http.Request) {
 	case isNotFound(err):
 		notFound(w, r)
 	case errors.Is(err, domain.ErrAnnulReasonRequired):
-		h.renderView(w, r, http.StatusUnprocessableEntity, inv, viewState{AnnulReason: reason, AnnulError: domain.KeyAnnulReasonRequired})
+		h.renderView(
+			w,
+			r,
+			http.StatusUnprocessableEntity,
+			inv,
+			viewState{AnnulReason: reason, AnnulError: domain.KeyAnnulReasonRequired},
+		)
 	case ruleKey(err) != "":
-		h.renderView(w, r, http.StatusUnprocessableEntity, inv, viewState{AnnulReason: reason, Message: tr(r, ruleKey(err))})
+		h.renderView(
+			w,
+			r,
+			http.StatusUnprocessableEntity,
+			inv,
+			viewState{AnnulReason: reason, Message: tr(r, ruleKey(err))},
+		)
 	default:
 		serverError(w, r, "annul", err, "invoices.error.save_failed")
 	}
@@ -480,7 +520,13 @@ func (h *Handler) paymentPOST(w http.ResponseWriter, r *http.Request) {
 		errs.Add("payment_method", domain.KeyRequired)
 	}
 	if len(errs) > 0 {
-		h.renderView(w, r, http.StatusUnprocessableEntity, inv, viewState{Payment: pv, PaymentErrors: errs})
+		h.renderView(
+			w,
+			r,
+			http.StatusUnprocessableEntity,
+			inv,
+			viewState{Payment: pv, PaymentErrors: errs},
+		)
 		return
 	}
 

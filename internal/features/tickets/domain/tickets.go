@@ -42,7 +42,12 @@ func (c TicketCategory) Valid() bool {
 
 // Categories returns the supported category keys in display order.
 func Categories() []TicketCategory {
-	return []TicketCategory{CategoryRepair, CategoryNoiseComplaint, CategoryAssemblyTopic, CategoryOther}
+	return []TicketCategory{
+		CategoryRepair,
+		CategoryNoiseComplaint,
+		CategoryAssemblyTopic,
+		CategoryOther,
+	}
 }
 
 // TicketStatus is the persisted lifecycle status (FR-004).
@@ -61,8 +66,8 @@ func (s TicketStatus) Valid() bool {
 }
 
 const (
-	maxTitleLen   = 120
-	maxTextLen    = 2000
+	maxTitleLen = 120
+	maxTextLen  = 2000
 )
 
 // ValidateTitle checks a ticket title: trimmed non-empty and at most 120
@@ -96,6 +101,9 @@ func ValidateContent(s string) error {
 
 // Ticket is a persisted request, complaint, or suggestion.
 type Ticket struct {
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	ClosedAt      *time.Time
 	ID            string
 	CondominiumID string
 	AuthorID      string
@@ -104,10 +112,7 @@ type Ticket struct {
 	Category      TicketCategory
 	Description   string
 	Status        TicketStatus
-	ClosedAt      *time.Time
 	ClosedBy      string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
 }
 
 // CanReply reports whether the ticket accepts new replies (FR-006/FR-008).
@@ -118,9 +123,9 @@ func (t Ticket) CanClose() bool { return t.Status == StatusOpen }
 
 // TicketReply is a message from the syndic attached to a ticket.
 type TicketReply struct {
+	CreatedAt time.Time
 	ID        string
 	TicketID  string
 	AuthorID  string
 	Content   string
-	CreatedAt time.Time
 }

@@ -35,17 +35,17 @@ func (e SharesError) DiffPPM() int { return e.SumPPM - permille.Total }
 
 // Budget is an annual quota budget (Orcamento).
 type Budget struct {
-	ID            string
-	CondominiumID string
-	Year          int
-	Status        domain.BudgetStatus
-	Periodicity   domain.Periodicity
-	DueDay        int
-	ReserveRateBP int
-	ApprovedAt    *time.Time
-	CreatedBy     string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	ApprovedAt    *time.Time
+	ID            string
+	CondominiumID string
+	Status        domain.BudgetStatus
+	Periodicity   domain.Periodicity
+	CreatedBy     string
+	Year          int
+	DueDay        int
+	ReserveRateBP int
 }
 
 // BudgetLine is one expense line of a budget.
@@ -68,10 +68,10 @@ type BudgetParams struct {
 // BudgetInput creates a budget. A nil ReserveRateBP selects the currency default
 // (10% EUR, 0% BRL).
 type BudgetInput struct {
-	Year          int
-	Periodicity   domain.Periodicity
-	DueDay        int
 	ReserveRateBP *int
+	Periodicity   domain.Periodicity
+	Year          int
+	DueDay        int
 }
 
 // LineInput is the payload of a budget line add/edit.
@@ -90,9 +90,9 @@ type BudgetSummary struct {
 
 // PeriodQuota is the budget amount of one period.
 type PeriodQuota struct {
-	Index        int
-	Label        string
 	DueDate      time.Time
+	Label        string
+	Index        int
 	BaseCents    int64
 	ReserveCents int64
 	TotalCents   int64
@@ -100,65 +100,60 @@ type PeriodQuota struct {
 
 // UnitQuotas is the per-period quota preview of one unit.
 type UnitQuotas struct {
-	UnitID   string
-	Code     string
-	SharePPM int
-	// PerPeriodCents has one entry per period, in order.
+	UnitID         string
+	Code           string
 	PerPeriodCents []int64
+	SharePPM       int
 }
 
 // BudgetDetail is a budget with its lines and the computed preview.
 type BudgetDetail struct {
-	Budget
-	Lines      []BudgetLine
-	TotalCents int64
-	// SumPPM is the sum of the unit shares (the preview is indicative unless it is 1,000,000).
-	SumPPM  int
+	Lines   []BudgetLine
 	Periods []PeriodQuota
 	Units   []UnitQuotas
+	Budget
+	TotalCents int64
+	SumPPM     int
 }
 
 // NewIssuance is the issuance header to insert.
 type NewIssuance struct {
 	BudgetID     string
+	CreatedBy    string
 	PeriodIndex  int
-	TotalCents   int64 // base + reserve
+	TotalCents   int64
 	BaseCents    int64
 	ReserveCents int64
-	CreatedBy    string
 }
 
 // NewCharge is one quota receivable to insert (category condo_fee, pending).
 type NewCharge struct {
+	DueDate      time.Time
 	UnitID       string
-	SharePPM     int // frozen share (FR-17)
 	Title        string
-	AmountCents  int64 // base + reserve, > 0
+	CreatedBy    string
+	SharePPM     int
+	AmountCents  int64
 	BaseCents    int64
 	ReserveCents int64
-	DueDate      time.Time
-	CreatedBy    string
 }
 
 // IssuanceSummary is an issuance with its settlement progress.
 type IssuanceSummary struct {
-	ID       string
-	BudgetID string
-	// ExtraordinaryID is set (and BudgetID empty) for an installment issuance;
-	// PeriodIndex is then the installment number.
+	CreatedAt       time.Time
+	CanceledAt      *time.Time
+	BudgetID        string
 	ExtraordinaryID string
-	Year            int
+	ID              string
 	Periodicity     domain.Periodicity
-	PeriodIndex     int
 	Status          domain.IssuanceStatus
-	TotalCents      int64
+	Year            int
 	BaseCents       int64
 	ReserveCents    int64
-	// ChargeCount is the number of quotas; SettledCount how many are settled.
-	ChargeCount  int
-	SettledCount int
-	CreatedAt    time.Time
-	CanceledAt   *time.Time
+	ChargeCount     int
+	SettledCount    int
+	TotalCents      int64
+	PeriodIndex     int
 }
 
 // Label is the period label of the issuance ("2026-03", "2026-T2").
@@ -168,31 +163,30 @@ func (i IssuanceSummary) Label() string {
 
 // PreviewRow is the quota of one unit in an issuance preview.
 type PreviewRow struct {
+	DueDate      time.Time
 	UnitID       string
 	Code         string
 	SharePPM     int
 	BaseCents    int64
 	ReserveCents int64
 	QuotaCents   int64
-	DueDate      time.Time
 }
 
 // IssuancePreview is the preview of issuing one period (FR-9). When an active
 // issuance already exists, Existing is set and Rows are not computed.
 type IssuancePreview struct {
-	BudgetID     string
-	Year         int
-	Periodicity  domain.Periodicity
-	PeriodIndex  int
-	Label        string
 	DueDate      time.Time
+	Existing     *IssuanceSummary
+	BudgetID     string
+	Periodicity  domain.Periodicity
+	Label        string
+	Rows         []PreviewRow
+	Year         int
+	PeriodIndex  int
 	TotalCents   int64
 	BaseCents    int64
 	ReserveCents int64
 	SumPPM       int
-	// Rows has only the units that get a receivable (positive quota).
-	Rows     []PreviewRow
-	Existing *IssuanceSummary
 }
 
 // Viewer identifies who is asking for a statement, receipt or card.
@@ -203,15 +197,12 @@ type Viewer struct {
 
 // StatementRow is a receivable of a unit.
 type StatementRow struct {
-	Account domain.FinancialAccount
-	// IsQuota is true for a quota; Period is then the metadata the views localise.
-	IsQuota bool
-	Period  domain.QuotaPeriod
-	// IsLateFee is true for a late fee receivable; LateFeeOrigin is then the
-	// quota it comes from and LateFee the stored breakdown (R3).
-	IsLateFee     bool
-	LateFeeOrigin domain.QuotaPeriod
 	LateFee       *domain.LateFeeDetail
+	Account       domain.FinancialAccount
+	Period        domain.QuotaPeriod
+	LateFeeOrigin domain.QuotaPeriod
+	IsQuota       bool
+	IsLateFee     bool
 }
 
 // Statement is the Conta corrente of one unit (FR-18..20).
@@ -230,51 +221,44 @@ type Statement struct {
 
 // ReceiptRow is the store projection behind a Recibo.
 type ReceiptRow struct {
-	AccountID       string
-	CondominiumName string
-	Currency        money.Currency
-	UnitID          string // empty when the receivable has no unit
-	UnitCode        string
-	Title           string
-	AmountCents     int64
-	Status          domain.AccountStatus
 	SettlementDate  *time.Time
-	IsQuota         bool
+	LateFee         *domain.LateFeeDetail
+	UnitCode        string
+	UnitID          string
+	AccountID       string
+	Title           string
+	CondominiumName string
+	Status          domain.AccountStatus
+	Currency        money.Currency
+	LateFeeOrigin   domain.QuotaPeriod
 	Period          domain.QuotaPeriod
-	BaseCents       int64
 	ReserveCents    int64
-	// IsLateFee, LateFeeOrigin and LateFee are filled for a late fee receivable (R3).
-	IsLateFee     bool
-	LateFeeOrigin domain.QuotaPeriod
-	LateFee       *domain.LateFeeDetail
+	BaseCents       int64
+	AmountCents     int64
+	IsLateFee       bool
+	IsQuota         bool
 }
 
 // ReceiptData is what the Recibo page renders (FR-26).
 type ReceiptData struct {
-	ReceiptRow
-	// Number is the first 8 hex chars of the account id, upper-cased.
 	Number string
+	ReceiptRow
 }
 
 // CardRows is the store projection behind the dashboard card.
 type CardRows struct {
-	// NextPending is the earliest pending quota of the units due today or later.
-	NextPending *CardCharge
-	// Overdue* count pending quotas of the units due before today.
+	NextPending       *CardCharge
+	Budget            *Budget
 	OverdueCount      int
 	OverdueTotalCents int64
-	// Budget is the approved budget of today's year, if any.
-	Budget *Budget
-	// DebtorUnits and DebtorTotalCents count the units with a pending receivable
-	// due before today (any category) and the sum of those receivables.
-	DebtorUnits      int
-	DebtorTotalCents int64
+	DebtorUnits       int
+	DebtorTotalCents  int64
 }
 
 // CardCharge is a quota amount and due date.
 type CardCharge struct {
-	AmountCents int64
 	DueDate     time.Time
+	AmountCents int64
 }
 
 // ResidentCard is the dashboard card of a morador (FR-22).
@@ -286,21 +270,16 @@ type ResidentCard struct {
 
 // SyndicCard is the dashboard card of the syndic (FR-22).
 type SyndicCard struct {
-	// HasBudget is false when the current year has no approved budget.
-	HasBudget   bool
-	BudgetID    string
-	PeriodIndex int
-	// Period is the current period (year, periodicity, index) to localise.
-	Period domain.QuotaPeriod
-	// Issued is true when the current period has an active issuance.
-	Issued       bool
-	IssuanceID   string
-	ChargeCount  int
-	SettledCount int
-	// DebtorUnits and DebtorTotalCents feed "N units overdue - total" (FR-18);
-	// the line is omitted when DebtorUnits is 0.
+	BudgetID         string
+	IssuanceID       string
+	Period           domain.QuotaPeriod
+	PeriodIndex      int
+	ChargeCount      int
+	SettledCount     int
 	DebtorUnits      int
 	DebtorTotalCents int64
+	HasBudget        bool
+	Issued           bool
 }
 
 // CardData is the quotas card; either part is nil when it does not apply.
@@ -325,7 +304,10 @@ type QuotaService struct {
 }
 
 // unitShares lists the condominium's units with their current shares, by code.
-func (s *QuotaService) unitShares(ctx context.Context, condoID string) ([]domain.ShareInput, error) {
+func (s *QuotaService) unitShares(
+	ctx context.Context,
+	condoID string,
+) ([]domain.ShareInput, error) {
 	units, err := s.Units.ListUnitsForCondominium(ctx, condoID)
 	if err != nil {
 		return nil, err
@@ -344,7 +326,12 @@ func (s *QuotaService) now() time.Time {
 	return time.Now()
 }
 
-func (s *QuotaService) audit(ctx context.Context, actorID string, ev model.AuditEventType, details map[string]any) error {
+func (s *QuotaService) audit(
+	ctx context.Context,
+	actorID string,
+	ev model.AuditEventType,
+	details map[string]any,
+) error {
 	if s.Audit == nil {
 		return nil
 	}
@@ -356,7 +343,8 @@ func (s *QuotaService) audit(ctx context.Context, actorID string, ev model.Audit
 }
 
 func validParams(p BudgetParams) error {
-	if !p.Periodicity.Valid() || p.DueDay < 1 || p.DueDay > 28 || p.ReserveRateBP < 0 || p.ReserveRateBP > 10000 {
+	if !p.Periodicity.Valid() || p.DueDay < 1 || p.DueDay > 28 || p.ReserveRateBP < 0 ||
+		p.ReserveRateBP > 10000 {
 		return ErrInvalidInput
 	}
 	return nil
@@ -380,7 +368,11 @@ func DefaultReserveBP(c money.Currency) int {
 }
 
 // CreateBudget creates a draft budget for a year (FR-3).
-func (s *QuotaService) CreateBudget(ctx context.Context, actorID, condoID string, in BudgetInput) (Budget, error) {
+func (s *QuotaService) CreateBudget(
+	ctx context.Context,
+	actorID, condoID string,
+	in BudgetInput,
+) (Budget, error) {
 	rate := 0
 	if in.ReserveRateBP != nil {
 		rate = *in.ReserveRateBP
@@ -410,15 +402,24 @@ func (s *QuotaService) CreateBudget(ctx context.Context, actorID, condoID string
 }
 
 // editBudget runs fn on the locked budget after re-checking it is a draft.
-func (s *QuotaService) editBudget(ctx context.Context, actorID, condoID, budgetID string, fn func(b LockedBudget) error) error {
+func (s *QuotaService) editBudget(
+	ctx context.Context,
+	actorID, condoID, budgetID string,
+	fn func(b LockedBudget) error,
+) error {
 	var year int
-	err := s.Store.WithLockedBudget(ctx, condoID, budgetID, func(_ context.Context, b LockedBudget) error {
-		if !b.Budget().Status.CanEdit() {
-			return domain.ErrBudgetLocked
-		}
-		year = b.Budget().Year
-		return fn(b)
-	})
+	err := s.Store.WithLockedBudget(
+		ctx,
+		condoID,
+		budgetID,
+		func(_ context.Context, b LockedBudget) error {
+			if !b.Budget().Status.CanEdit() {
+				return domain.ErrBudgetLocked
+			}
+			year = b.Budget().Year
+			return fn(b)
+		},
+	)
 	if err != nil {
 		return err
 	}
@@ -427,56 +428,103 @@ func (s *QuotaService) editBudget(ctx context.Context, actorID, condoID, budgetI
 }
 
 // UpdateBudget changes the parameters of a draft budget.
-func (s *QuotaService) UpdateBudget(ctx context.Context, actorID, condoID, budgetID string, p BudgetParams) error {
+func (s *QuotaService) UpdateBudget(
+	ctx context.Context,
+	actorID, condoID, budgetID string,
+	p BudgetParams,
+) error {
 	if err := validParams(p); err != nil {
 		return err
 	}
-	return s.editBudget(ctx, actorID, condoID, budgetID, func(b LockedBudget) error { return b.UpdateParams(p) })
+	return s.editBudget(
+		ctx,
+		actorID,
+		condoID,
+		budgetID,
+		func(b LockedBudget) error { return b.UpdateParams(p) },
+	)
 }
 
 // AddLine adds a line to a draft budget and returns its id (FR-4).
-func (s *QuotaService) AddLine(ctx context.Context, actorID, condoID, budgetID string, in LineInput) (string, error) {
+func (s *QuotaService) AddLine(
+	ctx context.Context,
+	actorID, condoID, budgetID string,
+	in LineInput,
+) (string, error) {
 	in, err := validLine(in)
 	if err != nil {
 		return "", err
 	}
 	var id string
 	err = s.editBudget(ctx, actorID, condoID, budgetID, func(b LockedBudget) (e error) {
-		id, e = b.AddLine(BudgetLine{BudgetID: budgetID, Description: in.Description, Category: in.Category, AmountCents: in.AmountCents})
+		id, e = b.AddLine(
+			BudgetLine{
+				BudgetID:    budgetID,
+				Description: in.Description,
+				Category:    in.Category,
+				AmountCents: in.AmountCents,
+			},
+		)
 		return e
 	})
 	return id, err
 }
 
 // UpdateLine edits a line of a draft budget.
-func (s *QuotaService) UpdateLine(ctx context.Context, actorID, condoID, budgetID, lineID string, in LineInput) error {
+func (s *QuotaService) UpdateLine(
+	ctx context.Context,
+	actorID, condoID, budgetID, lineID string,
+	in LineInput,
+) error {
 	in, err := validLine(in)
 	if err != nil {
 		return err
 	}
 	return s.editBudget(ctx, actorID, condoID, budgetID, func(b LockedBudget) error {
-		return b.UpdateLine(BudgetLine{ID: lineID, BudgetID: budgetID, Description: in.Description, Category: in.Category, AmountCents: in.AmountCents})
+		return b.UpdateLine(
+			BudgetLine{
+				ID:          lineID,
+				BudgetID:    budgetID,
+				Description: in.Description,
+				Category:    in.Category,
+				AmountCents: in.AmountCents,
+			},
+		)
 	})
 }
 
 // RemoveLine removes a line of a draft budget.
-func (s *QuotaService) RemoveLine(ctx context.Context, actorID, condoID, budgetID, lineID string) error {
-	return s.editBudget(ctx, actorID, condoID, budgetID, func(b LockedBudget) error { return b.RemoveLine(lineID) })
+func (s *QuotaService) RemoveLine(
+	ctx context.Context,
+	actorID, condoID, budgetID, lineID string,
+) error {
+	return s.editBudget(
+		ctx,
+		actorID,
+		condoID,
+		budgetID,
+		func(b LockedBudget) error { return b.RemoveLine(lineID) },
+	)
 }
 
 // ApproveBudget approves a draft budget with at least one line (FR-5).
 func (s *QuotaService) ApproveBudget(ctx context.Context, actorID, condoID, budgetID string) error {
 	var year int
-	err := s.Store.WithLockedBudget(ctx, condoID, budgetID, func(_ context.Context, b LockedBudget) error {
-		if !b.Budget().Status.CanApprove() {
-			return domain.ErrBudgetLocked
-		}
-		if len(b.Lines()) == 0 {
-			return domain.ErrBudgetEmpty
-		}
-		year = b.Budget().Year
-		return b.SetStatus(domain.BudgetApproved)
-	})
+	err := s.Store.WithLockedBudget(
+		ctx,
+		condoID,
+		budgetID,
+		func(_ context.Context, b LockedBudget) error {
+			if !b.Budget().Status.CanApprove() {
+				return domain.ErrBudgetLocked
+			}
+			if len(b.Lines()) == 0 {
+				return domain.ErrBudgetEmpty
+			}
+			year = b.Budget().Year
+			return b.SetStatus(domain.BudgetApproved)
+		},
+	)
 	if err != nil {
 		return err
 	}
@@ -487,20 +535,25 @@ func (s *QuotaService) ApproveBudget(ctx context.Context, actorID, condoID, budg
 // ReopenBudget returns an approved budget to draft when it has no active issuance (FR-6).
 func (s *QuotaService) ReopenBudget(ctx context.Context, actorID, condoID, budgetID string) error {
 	var year int
-	err := s.Store.WithLockedBudget(ctx, condoID, budgetID, func(_ context.Context, b LockedBudget) error {
-		if !b.Budget().Status.CanReopen() {
-			return domain.ErrBudgetNotApproved
-		}
-		has, err := b.HasActiveIssuance()
-		if err != nil {
-			return err
-		}
-		if has {
-			return domain.ErrBudgetHasIssuances
-		}
-		year = b.Budget().Year
-		return b.SetStatus(domain.BudgetDraft)
-	})
+	err := s.Store.WithLockedBudget(
+		ctx,
+		condoID,
+		budgetID,
+		func(_ context.Context, b LockedBudget) error {
+			if !b.Budget().Status.CanReopen() {
+				return domain.ErrBudgetNotApproved
+			}
+			has, err := b.HasActiveIssuance()
+			if err != nil {
+				return err
+			}
+			if has {
+				return domain.ErrBudgetHasIssuances
+			}
+			year = b.Budget().Year
+			return b.SetStatus(domain.BudgetDraft)
+		},
+	)
 	if err != nil {
 		return err
 	}
@@ -553,7 +606,15 @@ func (s *QuotaService) GetBudget(ctx context.Context, condoID, id string) (Budge
 	n := d.Periodicity.Periods()
 	for _, sh := range shares {
 		if sh.SharePPM > 0 {
-			d.Units = append(d.Units, UnitQuotas{UnitID: sh.UnitID, Code: sh.Code, SharePPM: sh.SharePPM, PerPeriodCents: make([]int64, n)})
+			d.Units = append(
+				d.Units,
+				UnitQuotas{
+					UnitID:         sh.UnitID,
+					Code:           sh.Code,
+					SharePPM:       sh.SharePPM,
+					PerPeriodCents: make([]int64, n),
+				},
+			)
 		}
 	}
 	for i := 1; i <= n && d.TotalCents > 0; i++ {
@@ -583,8 +644,19 @@ func chargeable(all []domain.Allocation) []domain.Allocation {
 }
 
 // computeIssuance applies the FR-12 refusals and the allocation (pure).
-func computeIssuance(b Budget, lines []BudgetLine, shares []domain.ShareInput, periodIndex int) (IssuancePreview, error) {
-	p := IssuancePreview{BudgetID: b.ID, Year: b.Year, Periodicity: b.Periodicity, PeriodIndex: periodIndex, SumPPM: sumShares(shares)}
+func computeIssuance(
+	b Budget,
+	lines []BudgetLine,
+	shares []domain.ShareInput,
+	periodIndex int,
+) (IssuancePreview, error) {
+	p := IssuancePreview{
+		BudgetID:    b.ID,
+		Year:        b.Year,
+		Periodicity: b.Periodicity,
+		PeriodIndex: periodIndex,
+		SumPPM:      sumShares(shares),
+	}
 	if b.Status != domain.BudgetApproved {
 		return p, domain.ErrBudgetNotApproved
 	}
@@ -620,12 +692,18 @@ func computeIssuance(b Budget, lines []BudgetLine, shares []domain.ShareInput, p
 
 // PreviewIssuance previews issuing a period (FR-9). When the period already has
 // an active issuance it returns a preview with Existing set and no error.
-func (s *QuotaService) PreviewIssuance(ctx context.Context, condoID, budgetID string, periodIndex int) (IssuancePreview, error) {
+func (s *QuotaService) PreviewIssuance(
+	ctx context.Context,
+	condoID, budgetID string,
+	periodIndex int,
+) (IssuancePreview, error) {
 	if ex, ok, err := s.Store.ActiveIssuanceFor(ctx, condoID, budgetID, periodIndex); err != nil {
 		return IssuancePreview{}, err
 	} else if ok {
-		return IssuancePreview{BudgetID: budgetID, Year: ex.Year, Periodicity: ex.Periodicity, PeriodIndex: periodIndex, Label: ex.Label(),
-			TotalCents: ex.TotalCents, BaseCents: ex.BaseCents, ReserveCents: ex.ReserveCents, Existing: &ex}, nil
+		return IssuancePreview{
+			BudgetID: budgetID, Year: ex.Year, Periodicity: ex.Periodicity, PeriodIndex: periodIndex, Label: ex.Label(),
+			TotalCents: ex.TotalCents, BaseCents: ex.BaseCents, ReserveCents: ex.ReserveCents, Existing: &ex,
+		}, nil
 	}
 	d, err := s.Store.GetBudget(ctx, condoID, budgetID)
 	if err != nil {
@@ -641,7 +719,11 @@ func (s *QuotaService) PreviewIssuance(ctx context.Context, condoID, budgetID st
 // Issue creates the issuance of a period: one pending receivable per unit with
 // a positive quota, atomically (FR-10..12). Re-issuing an active period creates
 // nothing and returns the existing issuance id with created=false (FR-11).
-func (s *QuotaService) Issue(ctx context.Context, actorID, condoID, budgetID string, periodIndex int) (string, bool, error) {
+func (s *QuotaService) Issue(
+	ctx context.Context,
+	actorID, condoID, budgetID string,
+	periodIndex int,
+) (string, bool, error) {
 	// An existing active issuance wins over any later refusal (for example the
 	// shares changed since, FR-17). A concurrent issuer is caught by the
 	// database unique index inside the transaction.
@@ -655,33 +737,38 @@ func (s *QuotaService) Issue(ctx context.Context, actorID, condoID, budgetID str
 		created bool
 		pv      IssuancePreview
 	)
-	err := s.Store.WithLockedIssue(ctx, condoID, budgetID, func(_ context.Context, b LockedIssue) error {
-		shares, err := b.Shares()
-		if err != nil {
-			return err
-		}
-		bud := b.Budget() // status re-checked here, inside the lock
-		pv, err = computeIssuance(bud, b.Lines(), shares, periodIndex)
-		if err != nil {
-			return err
-		}
-		id, created, err = b.InsertIssuance(NewIssuance{
-			BudgetID: budgetID, PeriodIndex: periodIndex, TotalCents: pv.TotalCents,
-			BaseCents: pv.BaseCents, ReserveCents: pv.ReserveCents, CreatedBy: actorID,
-		})
-		if err != nil || !created {
-			return err
-		}
-		charges := make([]NewCharge, len(pv.Rows))
-		for i, r := range pv.Rows {
-			charges[i] = NewCharge{
-				UnitID: r.UnitID, SharePPM: r.SharePPM, Title: "Quota " + pv.Label + " " + r.Code, // neutral fallback; views render the localised title from the quota period
-				AmountCents: r.QuotaCents, BaseCents: r.BaseCents, ReserveCents: r.ReserveCents,
-				DueDate: r.DueDate, CreatedBy: actorID,
+	err := s.Store.WithLockedIssue(
+		ctx,
+		condoID,
+		budgetID,
+		func(_ context.Context, b LockedIssue) error {
+			shares, err := b.Shares()
+			if err != nil {
+				return err
 			}
-		}
-		return b.InsertCharges(id, charges)
-	})
+			bud := b.Budget() // status re-checked here, inside the lock
+			pv, err = computeIssuance(bud, b.Lines(), shares, periodIndex)
+			if err != nil {
+				return err
+			}
+			id, created, err = b.InsertIssuance(NewIssuance{
+				BudgetID: budgetID, PeriodIndex: periodIndex, TotalCents: pv.TotalCents,
+				BaseCents: pv.BaseCents, ReserveCents: pv.ReserveCents, CreatedBy: actorID,
+			})
+			if err != nil || !created {
+				return err
+			}
+			charges := make([]NewCharge, len(pv.Rows))
+			for i, r := range pv.Rows {
+				charges[i] = NewCharge{
+					UnitID: r.UnitID, SharePPM: r.SharePPM, Title: "Quota " + pv.Label + " " + r.Code, // neutral fallback; views render the localised title from the quota period
+					AmountCents: r.QuotaCents, BaseCents: r.BaseCents, ReserveCents: r.ReserveCents,
+					DueDate: r.DueDate, CreatedBy: actorID,
+				}
+			}
+			return b.InsertCharges(id, charges)
+		},
+	)
 	if err != nil {
 		return "", false, err
 	}
@@ -697,22 +784,30 @@ func (s *QuotaService) Issue(ctx context.Context, actorID, condoID, budgetID str
 
 // CancelIssuance cancels a whole issuance when none of its quotas is settled
 // (FR-15). It locks only the issuance row.
-func (s *QuotaService) CancelIssuance(ctx context.Context, actorID, condoID, issuanceID string) error {
+func (s *QuotaService) CancelIssuance(
+	ctx context.Context,
+	actorID, condoID, issuanceID string,
+) error {
 	var iss IssuanceSummary
-	err := s.Store.WithLockedIssuance(ctx, condoID, issuanceID, func(_ context.Context, i LockedIssuance) error {
-		iss = i.Issuance()
-		if !iss.Status.CanCancel() {
-			return ErrIssuanceNotActive
-		}
-		affected, total, err := i.CancelPendingCharges()
-		if err != nil {
-			return err
-		}
-		if affected != total {
-			return domain.ErrIssuanceHasSettled // rolls the transaction back
-		}
-		return i.MarkCanceled(s.now())
-	})
+	err := s.Store.WithLockedIssuance(
+		ctx,
+		condoID,
+		issuanceID,
+		func(_ context.Context, i LockedIssuance) error {
+			iss = i.Issuance()
+			if !iss.Status.CanCancel() {
+				return ErrIssuanceNotActive
+			}
+			affected, total, err := i.CancelPendingCharges()
+			if err != nil {
+				return err
+			}
+			if affected != total {
+				return domain.ErrIssuanceHasSettled // rolls the transaction back
+			}
+			return i.MarkCanceled(s.now())
+		},
+	)
 	if err != nil {
 		return err
 	}
@@ -722,7 +817,10 @@ func (s *QuotaService) CancelIssuance(ctx context.Context, actorID, condoID, iss
 }
 
 // ListIssuances lists the issuances of a budget (FR-14).
-func (s *QuotaService) ListIssuances(ctx context.Context, condoID, budgetID string) ([]IssuanceSummary, error) {
+func (s *QuotaService) ListIssuances(
+	ctx context.Context,
+	condoID, budgetID string,
+) ([]IssuanceSummary, error) {
 	return s.Store.ListIssuances(ctx, condoID, budgetID)
 }
 
@@ -746,7 +844,11 @@ func (s *QuotaService) denied(ctx context.Context, viewer Viewer, details map[st
 // selects the first unit by code. The syndic sees every unit and everything;
 // an occupant sees only their active units. Other requests get ErrForbidden and
 // are audited; a user without any unit gets ErrNoUnit.
-func (s *QuotaService) Statement(ctx context.Context, viewer Viewer, condoID, unitID string) (Statement, error) {
+func (s *QuotaService) Statement(
+	ctx context.Context,
+	viewer Viewer,
+	condoID, unitID string,
+) (Statement, error) {
 	var st Statement
 	var startedAt time.Time
 	if viewer.IsSyndic {
@@ -755,7 +857,12 @@ func (s *QuotaService) Statement(ctx context.Context, viewer Viewer, condoID, un
 			return st, err
 		}
 		for _, sh := range shares {
-			u := model.Unit{ID: sh.UnitID, CondominiumID: condoID, Code: sh.Code, SharePPM: sh.SharePPM}
+			u := model.Unit{
+				ID:            sh.UnitID,
+				CondominiumID: condoID,
+				Code:          sh.Code,
+				SharePPM:      sh.SharePPM,
+			}
 			st.Units = append(st.Units, u)
 			if unitID == "" && st.Unit.ID == "" || unitID != "" && sh.UnitID == unitID {
 				st.Unit = u
@@ -827,13 +934,26 @@ func (s *QuotaService) Statement(ctx context.Context, viewer Viewer, condoID, un
 // syndic for any settled receivable of the condominium, an occupant when FR-19
 // lets them see it. Unauthorized requests get ErrForbidden and are audited; a
 // missing or non-settled receivable is ErrNotFound.
-func (s *QuotaService) Receipt(ctx context.Context, viewer Viewer, condoID, accountID string) (ReceiptData, error) {
+func (s *QuotaService) Receipt(
+	ctx context.Context,
+	viewer Viewer,
+	condoID, accountID string,
+) (ReceiptData, error) {
 	row, err := s.Store.ReceiptData(ctx, condoID, accountID)
 	if err != nil {
 		return ReceiptData{}, err
 	}
 	deny := func() (ReceiptData, error) {
-		s.denied(ctx, viewer, map[string]any{"resource": "receipt", "account_id": accountID, "unit_id": row.UnitID, "condominium_id": condoID})
+		s.denied(
+			ctx,
+			viewer,
+			map[string]any{
+				"resource":       "receipt",
+				"account_id":     accountID,
+				"unit_id":        row.UnitID,
+				"condominium_id": condoID,
+			},
+		)
 		return ReceiptData{}, ErrForbidden
 	}
 	if !viewer.IsSyndic {
@@ -881,7 +1001,12 @@ func periodIndexOf(p domain.Periodicity, day time.Time) int {
 
 // Card returns the dashboard quotas card (FR-22): the resident part when the
 // viewer occupies units, the syndic part for the syndic.
-func (s *QuotaService) Card(ctx context.Context, viewer Viewer, condoID string, today time.Time) (CardData, error) {
+func (s *QuotaService) Card(
+	ctx context.Context,
+	viewer Viewer,
+	condoID string,
+	today time.Time,
+) (CardData, error) {
 	today = utcDate(today)
 	var out CardData
 	var unitIDs []string
@@ -902,7 +1027,11 @@ func (s *QuotaService) Card(ctx context.Context, viewer Viewer, condoID string, 
 		return out, err
 	}
 	if len(unitIDs) > 0 {
-		out.Resident = &ResidentCard{NextPending: rows.NextPending, OverdueCount: rows.OverdueCount, OverdueTotalCents: rows.OverdueTotalCents}
+		out.Resident = &ResidentCard{
+			NextPending:       rows.NextPending,
+			OverdueCount:      rows.OverdueCount,
+			OverdueTotalCents: rows.OverdueTotalCents,
+		}
 	}
 	if viewer.IsSyndic {
 		sc := &SyndicCard{DebtorUnits: rows.DebtorUnits, DebtorTotalCents: rows.DebtorTotalCents}
@@ -910,7 +1039,11 @@ func (s *QuotaService) Card(ctx context.Context, viewer Viewer, condoID string, 
 			b := rows.Budget
 			sc.HasBudget, sc.BudgetID = true, b.ID
 			sc.PeriodIndex = periodIndexOf(b.Periodicity, today)
-			sc.Period = domain.QuotaPeriod{Year: b.Year, Periodicity: b.Periodicity, Index: sc.PeriodIndex}
+			sc.Period = domain.QuotaPeriod{
+				Year:        b.Year,
+				Periodicity: b.Periodicity,
+				Index:       sc.PeriodIndex,
+			}
 			iss, ok, err := s.Store.ActiveIssuanceFor(ctx, condoID, b.ID, sc.PeriodIndex)
 			if err != nil {
 				return out, err

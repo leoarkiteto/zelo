@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/leoarkiteto/zelo/internal/features/directory/domain"
 	"github.com/leoarkiteto/zelo/internal/features/directory/services"
@@ -434,7 +435,13 @@ func (h *Handler) directoryData(
 		SelectedCategory: categoryID,
 		IsSyndic:         isSyndic,
 		Flash:            flash,
-		Pagination:       molecules.PaginationFrom(locale, page, "/directory", r.URL.Query(), "page"),
+		Pagination: molecules.PaginationFrom(
+			locale,
+			page,
+			"/directory",
+			r.URL.Query(),
+			"page",
+		),
 	}, nil
 }
 
@@ -513,7 +520,13 @@ func (h *Handler) categoriesData(
 		Error:      errorMsg,
 		Flash:      flash,
 		// Fixed list path: this builder also serves POST error re-renders.
-		Pagination: molecules.PaginationFrom(locale, page, "/directory/categories", r.URL.Query(), "page"),
+		Pagination: molecules.PaginationFrom(
+			locale,
+			page,
+			"/directory/categories",
+			r.URL.Query(),
+			"page",
+		),
 	}, nil
 }
 
@@ -561,10 +574,8 @@ func (h *Handler) isSyndic(r *http.Request) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	for _, role := range roles {
-		if role == model.RoleSyndic {
-			return true, nil
-		}
+	if slices.Contains(roles, model.RoleSyndic) {
+		return true, nil
 	}
 	return false, nil
 }

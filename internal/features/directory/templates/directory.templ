@@ -170,8 +170,9 @@ templ directoryBody(data DirectoryPageData) {
 							for _, l := range data.Listings {
 								<tr>
 									<td class="font-medium text-ink-800">{ l.Name }</td>
-									<td>@atoms.Badge(atoms.BadgeProps{Label: l.CategoryName, Variant: atoms.BadgeVariantInfo})
-</td>
+									<td>
+										@atoms.Badge(atoms.BadgeProps{Label: l.CategoryName, Variant: atoms.BadgeVariantInfo})
+									</td>
 									<td class="text-ink-700">{ l.Phone }</td>
 									<td class="text-ink-500">{ l.Notes }</td>
 									<td class="text-ink-500">{ i18n.T(data.Locale, "directory.unit_prefix") } { l.UnitCode }</td>

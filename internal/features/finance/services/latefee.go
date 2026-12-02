@@ -64,7 +64,11 @@ func quoteOf(a QuotaAccount, settledOn time.Time, r domain.LateFeeRates) LateFee
 // LateFeePreview returns the late fee a quota would owe if settled on settledOn,
 // with the settings in force now. The result is zero when the account is not a
 // pending quota charge or is not late (never a late fee on a late fee, FR-5).
-func (s *QuotaService) LateFeePreview(ctx context.Context, condoID, accountID string, settledOn time.Time) (LateFeeQuote, error) {
+func (s *QuotaService) LateFeePreview(
+	ctx context.Context,
+	condoID, accountID string,
+	settledOn time.Time,
+) (LateFeeQuote, error) {
 	a, err := s.Store.QuotaAccount(ctx, condoID, accountID)
 	if err != nil {
 		return LateFeeQuote{}, err
@@ -88,7 +92,12 @@ func (s *QuotaService) LateFeePreview(ctx context.Context, condoID, accountID st
 // waiver. Two concurrent settlements produce at most one settlement and one
 // late fee (the row lock plus UNIQUE quota_account_id, NFR-2); the loser gets
 // ErrNotEditable. Audit failures after the commit are logged, not returned.
-func (s *QuotaService) SettleQuota(ctx context.Context, actorID, condoID, accountID string, settledOn time.Time, decision string) error {
+func (s *QuotaService) SettleQuota(
+	ctx context.Context,
+	actorID, condoID, accountID string,
+	settledOn time.Time,
+	decision string,
+) error {
 	if decision != "" && decision != LateFeeApply && decision != LateFeeWaive {
 		return ErrInvalidInput
 	}
@@ -106,34 +115,39 @@ func (s *QuotaService) SettleQuota(ctx context.Context, actorID, condoID, accoun
 		quote     LateFeeQuote
 		lateFeeID string
 	)
-	err = s.Store.WithLockedQuotaAccount(ctx, condoID, accountID, func(_ context.Context, l LockedQuotaAccount) error {
-		a := l.Account()
-		if !a.IsQuota {
-			return ErrNotFound // not a quota charge (plain receivables and late fees settle generically)
-		}
-		if a.Status != domain.StatusPending {
-			return ErrNotEditable
-		}
-		quote = quoteOf(a, settledOn, r)
-		if quote.TotalCents > 0 && decision == "" {
-			return ErrLateFeeDecisionRequired
-		}
-		if err := l.Settle(settledOn); err != nil {
-			return err
-		}
-		if quote.TotalCents > 0 && decision == LateFeeApply {
-			lateFeeID, err = l.InsertLateFee(NewLateFee{
-				// Neutral fallback; views render the localised title from the origin quota.
-				Title: "Multa e juros — " + a.Title, DueDate: settledOn, CreatedBy: actorID,
-				Detail: domain.LateFeeDetail{
-					FineCents: quote.FineCents, InterestCents: quote.InterestCents, DaysLate: quote.DaysLate,
-					FeeBP: quote.FeeBP, InterestBP: quote.InterestBP, GraceDays: quote.GraceDays,
-				},
-			})
-			return err
-		}
-		return nil
-	})
+	err = s.Store.WithLockedQuotaAccount(
+		ctx,
+		condoID,
+		accountID,
+		func(_ context.Context, l LockedQuotaAccount) error {
+			a := l.Account()
+			if !a.IsQuota {
+				return ErrNotFound // not a quota charge (plain receivables and late fees settle generically)
+			}
+			if a.Status != domain.StatusPending {
+				return ErrNotEditable
+			}
+			quote = quoteOf(a, settledOn, r)
+			if quote.TotalCents > 0 && decision == "" {
+				return ErrLateFeeDecisionRequired
+			}
+			if err := l.Settle(settledOn); err != nil {
+				return err
+			}
+			if quote.TotalCents > 0 && decision == LateFeeApply {
+				lateFeeID, err = l.InsertLateFee(NewLateFee{
+					// Neutral fallback; views render the localised title from the origin quota.
+					Title: "Multa e juros — " + a.Title, DueDate: settledOn, CreatedBy: actorID,
+					Detail: domain.LateFeeDetail{
+						FineCents: quote.FineCents, InterestCents: quote.InterestCents, DaysLate: quote.DaysLate,
+						FeeBP: quote.FeeBP, InterestBP: quote.InterestBP, GraceDays: quote.GraceDays,
+					},
+				})
+				return err
+			}
+			return nil
+		},
+	)
 	if err != nil {
 		return err
 	}
@@ -158,7 +172,12 @@ func (s *QuotaService) SettleQuota(ctx context.Context, actorID, condoID, accoun
 	return nil
 }
 
-func (s *QuotaService) auditLoggedLateFee(ctx context.Context, actorID string, ev model.AuditEventType, details map[string]any) {
+func (s *QuotaService) auditLoggedLateFee(
+	ctx context.Context,
+	actorID string,
+	ev model.AuditEventType,
+	details map[string]any,
+) {
 	if err := s.audit(ctx, actorID, ev, details); err != nil {
 		slog.Error("finance: record late fee audit", "event", string(ev), "error", err)
 	}
@@ -172,19 +191,19 @@ type DebtorOccupant struct {
 
 // DebtorRow is the store projection of one unit with overdue receivables.
 type DebtorRow struct {
+	OldestDue         time.Time
 	UnitID            string
 	UnitCode          string
 	Occupants         []DebtorOccupant
 	OverdueCount      int
 	OverdueTotalCents int64
-	OldestDue         time.Time
 }
 
 // OverdueQuota is a pending quota charge due before today.
 type OverdueQuota struct {
+	DueDate     time.Time
 	UnitID      string
 	AmountCents int64
-	DueDate     time.Time
 }
 
 // Debtor is a unit of the debtors list (FR-1, FR-2).
@@ -200,7 +219,11 @@ type Debtor struct {
 // Debtors lists the units with overdue receivables, biggest total first, with
 // the estimated late fee of their overdue quotas up to today. It runs two
 // set-based queries regardless of the number of units (NFR-5).
-func (s *QuotaService) Debtors(ctx context.Context, condoID string, today time.Time) ([]Debtor, error) {
+func (s *QuotaService) Debtors(
+	ctx context.Context,
+	condoID string,
+	today time.Time,
+) ([]Debtor, error) {
 	today = utcDate(today)
 	rows, err := s.Store.DebtorRows(ctx, condoID, today)
 	if err != nil {
@@ -253,7 +276,11 @@ type ReserveBalance struct {
 }
 
 // ReserveBalance returns the reserve fund balance as of today.
-func (s *QuotaService) ReserveBalance(ctx context.Context, condoID string, today time.Time) (ReserveBalance, error) {
+func (s *QuotaService) ReserveBalance(
+	ctx context.Context,
+	condoID string,
+	today time.Time,
+) (ReserveBalance, error) {
 	t, err := s.Store.ReserveTotals(ctx, condoID, utcDate(today).Year())
 	if err != nil {
 		return ReserveBalance{}, fmt.Errorf("reserve balance: %w", err)

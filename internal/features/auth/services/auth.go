@@ -26,14 +26,17 @@ type AuthService struct {
 	FirstActiveRole    func(ctx context.Context, userID string) (model.RoleAssignment, error)
 	VerifyPassword     func(hash, password string) (bool, error)
 	RecordEvent        func(ctx context.Context, userID *string, eventType model.AuditEventType, details map[string]any) error
+	Now                func() time.Time
 	LockThreshold      int
 	LockDuration       time.Duration
-	Now                func() time.Time
 }
 
 // Authenticate verifies credentials and returns the user and their current
 // condominium id (empty when the user has no active roles).
-func (s *AuthService) Authenticate(ctx context.Context, email, password string) (model.User, string, error) {
+func (s *AuthService) Authenticate(
+	ctx context.Context,
+	email, password string,
+) (model.User, string, error) {
 	if s.Now == nil {
 		s.Now = time.Now
 	}

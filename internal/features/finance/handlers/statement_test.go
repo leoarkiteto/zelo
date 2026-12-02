@@ -16,29 +16,41 @@ import (
 
 // fakeResidentQuotas adds the statement/receipt/card use cases to fakeQuotas.
 type fakeResidentQuotas struct {
-	fakeQuotas
-	statement    services.Statement
 	statementErr error
-	receipt      services.ReceiptData
 	receiptErr   error
 	card         services.CardData
 	cardErr      error
-
+	lastUnit     string
+	fakeQuotas
 	lastViewer services.Viewer
-	lastUnit   string
+	statement  services.Statement
+	receipt    services.ReceiptData
 }
 
-func (f *fakeResidentQuotas) Statement(_ context.Context, v services.Viewer, _, unitID string) (services.Statement, error) {
+func (f *fakeResidentQuotas) Statement(
+	_ context.Context,
+	v services.Viewer,
+	_, unitID string,
+) (services.Statement, error) {
 	f.lastViewer, f.lastUnit = v, unitID
 	return f.statement, f.statementErr
 }
 
-func (f *fakeResidentQuotas) Receipt(_ context.Context, v services.Viewer, _, _ string) (services.ReceiptData, error) {
+func (f *fakeResidentQuotas) Receipt(
+	_ context.Context,
+	v services.Viewer,
+	_, _ string,
+) (services.ReceiptData, error) {
 	f.lastViewer = v
 	return f.receipt, f.receiptErr
 }
 
-func (f *fakeResidentQuotas) Card(_ context.Context, v services.Viewer, _ string, _ time.Time) (services.CardData, error) {
+func (f *fakeResidentQuotas) Card(
+	_ context.Context,
+	v services.Viewer,
+	_ string,
+	_ time.Time,
+) (services.CardData, error) {
 	f.lastViewer = v
 	return f.card, f.cardErr
 }
@@ -66,12 +78,42 @@ func sampleStatement() services.Statement {
 		Unit:  model.Unit{ID: "un1", Code: "101"},
 		Units: []model.Unit{{ID: "un1", Code: "101"}, {ID: "un2", Code: "102"}},
 		Pending: []services.StatementRow{
-			{Account: domain.FinancialAccount{ID: "p1", Title: "Overdue fee", AmountCents: 35000, DueDate: time.Now().Add(-30 * day), Status: domain.StatusPending}, IsQuota: true,
-				Period: domain.QuotaPeriod{Year: 2026, Periodicity: domain.PeriodicityMonthly, Index: 8, UnitCode: "101"}},
-			{Account: domain.FinancialAccount{ID: "p2", Title: "Future fee", AmountCents: 35000, DueDate: time.Now().Add(30 * day), Status: domain.StatusPending}},
+			{
+				Account: domain.FinancialAccount{
+					ID:          "p1",
+					Title:       "Overdue fee",
+					AmountCents: 35000,
+					DueDate:     time.Now().Add(-30 * day),
+					Status:      domain.StatusPending,
+				}, IsQuota: true,
+				Period: domain.QuotaPeriod{
+					Year:        2026,
+					Periodicity: domain.PeriodicityMonthly,
+					Index:       8,
+					UnitCode:    "101",
+				},
+			},
+			{
+				Account: domain.FinancialAccount{
+					ID:          "p2",
+					Title:       "Future fee",
+					AmountCents: 35000,
+					DueDate:     time.Now().Add(30 * day),
+					Status:      domain.StatusPending,
+				},
+			},
 		},
 		Settled: []services.StatementRow{
-			{Account: domain.FinancialAccount{ID: "s1", Title: "Paid fee", AmountCents: 35000, DueDate: settled, SettlementDate: &settled, Status: domain.StatusSettled}},
+			{
+				Account: domain.FinancialAccount{
+					ID:             "s1",
+					Title:          "Paid fee",
+					AmountCents:    35000,
+					DueDate:        settled,
+					SettlementDate: &settled,
+					Status:         domain.StatusSettled,
+				},
+			},
 		},
 		PendingTotalCents: 70000, OverdueCount: 1, OverdueTotalCents: 35000,
 	}
@@ -117,7 +159,11 @@ func TestStatementSingleUnitHasNoSelector(t *testing.T) {
 	router, _ := residentRouter(&fakeResidentQuotas{statement: st}, model.RoleOwner)
 	rec := get(router, "/finance/my-charges", false)
 	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), `name="unit"`) {
-		t.Fatalf("single unit: code=%d selector shown=%v", rec.Code, strings.Contains(rec.Body.String(), `name="unit"`))
+		t.Fatalf(
+			"single unit: code=%d selector shown=%v",
+			rec.Code,
+			strings.Contains(rec.Body.String(), `name="unit"`),
+		)
 	}
 }
 
@@ -132,14 +178,14 @@ func TestStatementSyndicViewer(t *testing.T) {
 
 func TestStatementErrors(t *testing.T) {
 	for _, tt := range []struct {
-		name string
 		err  error
-		code int
+		name string
 		text string
+		code int
 	}{
-		{"no unit", services.ErrNoUnit, http.StatusOK, "You need an active unit"},
-		{"forbidden", services.ErrForbidden, http.StatusForbidden, ""},
-		{"not found", services.ErrNotFound, http.StatusNotFound, ""},
+		{services.ErrNoUnit, "no unit", "You need an active unit", http.StatusOK},
+		{services.ErrForbidden, "forbidden", "", http.StatusForbidden},
+		{services.ErrNotFound, "not found", "", http.StatusNotFound},
 	} {
 		router, _ := residentRouter(&fakeResidentQuotas{statementErr: tt.err}, model.RoleTenant)
 		rec := get(router, "/finance/my-charges?unit=x", false)
@@ -159,7 +205,12 @@ func TestReciboContentForQuota(t *testing.T) {
 			AccountID: "s1", CondominiumName: "Sunrise Court", Currency: money.EUR, UnitID: "un1", UnitCode: "101",
 			Title: "Quota 2026-08 101", AmountCents: 35000, Status: domain.StatusSettled, SettlementDate: &settled,
 			IsQuota: true, BaseCents: 31000, ReserveCents: 4000,
-			Period: domain.QuotaPeriod{Year: 2026, Periodicity: domain.PeriodicityMonthly, Index: 8, UnitCode: "101"},
+			Period: domain.QuotaPeriod{
+				Year:        2026,
+				Periodicity: domain.PeriodicityMonthly,
+				Index:       8,
+				UnitCode:    "101",
+			},
 		},
 		Number: "AB12CD34",
 	}}
@@ -190,8 +241,10 @@ func TestReciboContentForQuota(t *testing.T) {
 func TestReciboNonQuotaHidesPeriod(t *testing.T) {
 	settled := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
 	q := &fakeResidentQuotas{receipt: services.ReceiptData{
-		ReceiptRow: services.ReceiptRow{AccountID: "s2", CondominiumName: "Sunrise Court", Currency: money.BRL, UnitCode: "101",
-			Title: "Party room", AmountCents: 5000, Status: domain.StatusSettled, SettlementDate: &settled},
+		ReceiptRow: services.ReceiptRow{
+			AccountID: "s2", CondominiumName: "Sunrise Court", Currency: money.BRL, UnitCode: "101",
+			Title: "Party room", AmountCents: 5000, Status: domain.StatusSettled, SettlementDate: &settled,
+		},
 		Number: "FF00FF00",
 	}}
 	router, _ := residentRouter(q, model.RoleSyndic)
@@ -230,8 +283,14 @@ func TestReciboRequiresMembership(t *testing.T) {
 
 func TestQuotasCardResidentVariants(t *testing.T) {
 	due := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
-	next := &services.ResidentCard{NextPending: &services.CardCharge{AmountCents: 35000, DueDate: due}}
-	overdue := &services.ResidentCard{NextPending: &services.CardCharge{AmountCents: 35000, DueDate: due}, OverdueCount: 2, OverdueTotalCents: 70000}
+	next := &services.ResidentCard{
+		NextPending: &services.CardCharge{AmountCents: 35000, DueDate: due},
+	}
+	overdue := &services.ResidentCard{
+		NextPending:       &services.CardCharge{AmountCents: 35000, DueDate: due},
+		OverdueCount:      2,
+		OverdueTotalCents: 70000,
+	}
 	for _, tt := range []struct {
 		name string
 		card *services.ResidentCard
@@ -242,7 +301,10 @@ func TestQuotasCardResidentVariants(t *testing.T) {
 		{"overdue", overdue, []string{"Overdue condo fees", "R$ 700.00", ">2<"}, []string{"Next condo fee"}},
 		{"none", &services.ResidentCard{}, []string{"No pending condo fees."}, nil},
 	} {
-		router, _ := residentRouter(&fakeResidentQuotas{card: services.CardData{Resident: tt.card}}, model.RoleTenant)
+		router, _ := residentRouter(
+			&fakeResidentQuotas{card: services.CardData{Resident: tt.card}},
+			model.RoleTenant,
+		)
 		rec := get(router, "/finance/quotas/card", true)
 		if rec.Code != http.StatusOK || rec.Header().Get("Vary") != "HX-Request" {
 			t.Fatalf("%s: code=%d vary=%q", tt.name, rec.Code, rec.Header().Get("Vary"))
@@ -275,7 +337,10 @@ func TestQuotasCardSyndicVariants(t *testing.T) {
 		{"issued", &services.SyndicCard{HasBudget: true, BudgetID: "b1", PeriodIndex: 11, Period: nov2026, Issued: true, ChargeCount: 10, SettledCount: 4}, []string{"November 2026 — Issued: 4 of 10 settled"}},
 		{"no budget", &services.SyndicCard{}, []string{"No approved budget", "/finance/budgets"}},
 	} {
-		router, _ := residentRouter(&fakeResidentQuotas{card: services.CardData{Syndic: tt.card}}, model.RoleSyndic)
+		router, _ := residentRouter(
+			&fakeResidentQuotas{card: services.CardData{Syndic: tt.card}},
+			model.RoleSyndic,
+		)
 		rec := get(router, "/finance/quotas/card", true)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s: code = %d", tt.name, rec.Code)
@@ -297,7 +362,8 @@ func TestQuotasCardGuardsAndErrors(t *testing.T) {
 	deps.Audit = audit
 	deps.Quotas = &fakeResidentQuotas{}
 	rec := get(financeRouter(user, sess, deps), "/finance/quotas/card", true)
-	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), `id="quotas-card"`) {
+	if rec.Code != http.StatusForbidden ||
+		!strings.Contains(rec.Body.String(), `id="quotas-card"`) {
 		t.Fatalf("denied card = %d %q", rec.Code, rec.Body.String())
 	}
 	if len(audit.events) != 1 || audit.events[0] != model.AuditAccessDenied {
@@ -311,9 +377,13 @@ func TestQuotasCardGuardsAndErrors(t *testing.T) {
 	}
 
 	// Service failure: 500 partial with retry.
-	router, _ := residentRouter(&fakeResidentQuotas{cardErr: context.DeadlineExceeded}, model.RoleTenant)
+	router, _ := residentRouter(
+		&fakeResidentQuotas{cardErr: context.DeadlineExceeded},
+		model.RoleTenant,
+	)
 	rec = get(router, "/finance/quotas/card", true)
-	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "Try again") {
+	if rec.Code != http.StatusInternalServerError ||
+		!strings.Contains(rec.Body.String(), "Try again") {
 		t.Errorf("card error = %d", rec.Code)
 	}
 
@@ -331,10 +401,45 @@ func TestFinanceListHidesQuotaActionsAndShowsRecibo(t *testing.T) {
 	due := time.Now().Add(7 * 24 * time.Hour)
 	fin := &fakeFinance{
 		list: []domain.FinancialAccount{
-			{ID: "q1", Type: domain.AccountTypeReceivable, Title: "Quota pend", Category: domain.CategoryCondoFee, AmountCents: 100, DueDate: due, Status: domain.StatusPending},
-			{ID: "r1", Type: domain.AccountTypeReceivable, Title: "Plain pend", Category: domain.CategoryCondoFee, AmountCents: 100, DueDate: due, Status: domain.StatusPending},
-			{ID: "q2", Type: domain.AccountTypeReceivable, Title: "Quota paid", Category: domain.CategoryCondoFee, AmountCents: 100, DueDate: settled, SettlementDate: &settled, Status: domain.StatusSettled},
-			{ID: "p1", Type: domain.AccountTypePayable, Title: "Payable paid", Category: domain.CategoryMaintenance, AmountCents: 100, DueDate: settled, SettlementDate: &settled, Status: domain.StatusSettled, ReceiptPath: "x.pdf"},
+			{
+				ID:          "q1",
+				Type:        domain.AccountTypeReceivable,
+				Title:       "Quota pend",
+				Category:    domain.CategoryCondoFee,
+				AmountCents: 100,
+				DueDate:     due,
+				Status:      domain.StatusPending,
+			},
+			{
+				ID:          "r1",
+				Type:        domain.AccountTypeReceivable,
+				Title:       "Plain pend",
+				Category:    domain.CategoryCondoFee,
+				AmountCents: 100,
+				DueDate:     due,
+				Status:      domain.StatusPending,
+			},
+			{
+				ID:             "q2",
+				Type:           domain.AccountTypeReceivable,
+				Title:          "Quota paid",
+				Category:       domain.CategoryCondoFee,
+				AmountCents:    100,
+				DueDate:        settled,
+				SettlementDate: &settled,
+				Status:         domain.StatusSettled,
+			},
+			{
+				ID:             "p1",
+				Type:           domain.AccountTypePayable,
+				Title:          "Payable paid",
+				Category:       domain.CategoryMaintenance,
+				AmountCents:    100,
+				DueDate:        settled,
+				SettlementDate: &settled,
+				Status:         domain.StatusSettled,
+				ReceiptPath:    "x.pdf",
+			},
 		},
 		quotaIDs: map[string]bool{"q1": true, "q2": true},
 	}
@@ -356,7 +461,8 @@ func TestFinanceListHidesQuotaActionsAndShowsRecibo(t *testing.T) {
 	if strings.Contains(body, "/finance/r1/recibo") {
 		t.Errorf("pending receivable must not link to a Recibo")
 	}
-	if !strings.Contains(body, "Condo fee Q2 2026 — Unit A") || strings.Contains(body, "Quota pend") {
+	if !strings.Contains(body, "Condo fee Q2 2026 — Unit A") ||
+		strings.Contains(body, "Quota pend") {
 		t.Errorf("quota rows must show the localised title, not the stored one")
 	}
 	if !strings.Contains(body, "Plain pend") {
@@ -368,8 +474,18 @@ func TestFinanceListHidesQuotaActionsAndShowsRecibo(t *testing.T) {
 // quota are rendered in the viewer's language on the list, statement, Recibo and card.
 func TestQuotaTitleAndPeriodPerLocale(t *testing.T) {
 	settled := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
-	q2 := domain.QuotaPeriod{Year: 2026, Periodicity: domain.PeriodicityQuarterly, Index: 2, UnitCode: "A"}
-	dec := domain.QuotaPeriod{Year: 2026, Periodicity: domain.PeriodicityMonthly, Index: 12, UnitCode: "A"}
+	q2 := domain.QuotaPeriod{
+		Year:        2026,
+		Periodicity: domain.PeriodicityQuarterly,
+		Index:       2,
+		UnitCode:    "A",
+	}
+	dec := domain.QuotaPeriod{
+		Year:        2026,
+		Periodicity: domain.PeriodicityMonthly,
+		Index:       12,
+		UnitCode:    "A",
+	}
 	for _, tt := range []struct {
 		lang                string
 		title, period, card string
@@ -384,16 +500,46 @@ func TestQuotaTitleAndPeriodPerLocale(t *testing.T) {
 		fq := &fakeResidentQuotas{
 			statement: services.Statement{
 				Unit: model.Unit{ID: "un1", Code: "A"}, Units: []model.Unit{{ID: "un1", Code: "A"}},
-				Settled: []services.StatementRow{{Account: domain.FinancialAccount{ID: "s1", Title: "Quota 2026-T2 A", AmountCents: 100, DueDate: settled, SettlementDate: &settled, Status: domain.StatusSettled}, IsQuota: true, Period: q2}},
+				Settled: []services.StatementRow{
+					{
+						Account: domain.FinancialAccount{
+							ID:             "s1",
+							Title:          "Quota 2026-T2 A",
+							AmountCents:    100,
+							DueDate:        settled,
+							SettlementDate: &settled,
+							Status:         domain.StatusSettled,
+						},
+						IsQuota: true,
+						Period:  q2,
+					},
+				},
 			},
 			receipt: services.ReceiptData{ReceiptRow: services.ReceiptRow{
 				AccountID: "s1", Currency: money.EUR, UnitCode: "A", Title: "Quota 2026-T2 A", AmountCents: 100, Status: domain.StatusSettled,
 				SettlementDate: &settled, IsQuota: true, Period: q2,
 			}},
-			card: services.CardData{Syndic: &services.SyndicCard{HasBudget: true, BudgetID: "b1", PeriodIndex: 12, Period: dec}},
+			card: services.CardData{
+				Syndic: &services.SyndicCard{
+					HasBudget:   true,
+					BudgetID:    "b1",
+					PeriodIndex: 12,
+					Period:      dec,
+				},
+			},
 		}
 		deps := baseDeps(&fakeFinance{
-			list:     []domain.FinancialAccount{{ID: "q1", Type: domain.AccountTypeReceivable, Title: "Quota 2026-T2 A", Category: domain.CategoryCondoFee, AmountCents: 100, DueDate: settled, Status: domain.StatusPending}},
+			list: []domain.FinancialAccount{
+				{
+					ID:          "q1",
+					Type:        domain.AccountTypeReceivable,
+					Title:       "Quota 2026-T2 A",
+					Category:    domain.CategoryCondoFee,
+					AmountCents: 100,
+					DueDate:     settled,
+					Status:      domain.StatusPending,
+				},
+			},
 			quotaIDs: map[string]bool{"q1": true},
 		})
 		deps.Quotas = fq
@@ -432,7 +578,15 @@ func TestSettlePageShowsLocalisedQuotaTitle(t *testing.T) {
 		user, sess := syndicSession()
 		user.LanguagePreference = tt.lang
 		acc := func(id, title string) domain.FinancialAccount {
-			return domain.FinancialAccount{ID: id, CondominiumID: "c1", Type: domain.AccountTypeReceivable, Title: title, AmountCents: 100, DueDate: due, Status: domain.StatusPending}
+			return domain.FinancialAccount{
+				ID:            id,
+				CondominiumID: "c1",
+				Type:          domain.AccountTypeReceivable,
+				Title:         title,
+				AmountCents:   100,
+				DueDate:       due,
+				Status:        domain.StatusPending,
+			}
 		}
 		// No list: the settle page must resolve the quota period for the one
 		// account directly, not by listing the month's receivables.
@@ -490,7 +644,12 @@ func TestQuotaAccountEditAndCancelRefused(t *testing.T) {
 		}
 	}
 	for _, path := range []string{"/finance/q1/edit", "/finance/q1/cancel"} {
-		rec := do(router, http.MethodPost, path, map[string][]string{"csrf_token": {"x"}, "type": {"receivable"}})
+		rec := do(
+			router,
+			http.MethodPost,
+			path,
+			map[string][]string{"csrf_token": {"x"}, "type": {"receivable"}},
+		)
 		if rec.Code != http.StatusConflict {
 			t.Errorf("POST %s = %d, want 409", path, rec.Code)
 		}
@@ -500,7 +659,12 @@ func TestQuotaAccountEditAndCancelRefused(t *testing.T) {
 func TestQuotaManagedErrorFromServiceIsRefused(t *testing.T) {
 	user, sess := syndicSession()
 	deps := baseDeps(&fakeFinance{cancelErr: services.ErrQuotaManaged})
-	rec := do(financeRouter(user, sess, deps), http.MethodPost, "/finance/q1/cancel", map[string][]string{"csrf_token": {"x"}})
+	rec := do(
+		financeRouter(user, sess, deps),
+		http.MethodPost,
+		"/finance/q1/cancel",
+		map[string][]string{"csrf_token": {"x"}},
+	)
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("cancel quota via service error = %d, want 409", rec.Code)
 	}

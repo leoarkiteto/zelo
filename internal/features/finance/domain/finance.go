@@ -135,23 +135,23 @@ func CategoriesFor(t AccountType) []Category {
 
 // FinancialAccount is a persisted account to pay or to receive.
 type FinancialAccount struct {
-	ID             string
-	CondominiumID  string
-	Type           AccountType
-	Title          string
-	Category       Category
-	AmountCents    int64
 	DueDate        time.Time
-	Status         AccountStatus
+	UpdatedAt      time.Time
+	CreatedAt      time.Time
 	SettlementDate *time.Time
+	Category       Category
+	ID             string
+	Status         AccountStatus
+	Title          string
 	SupplierPayee  string
 	ReceiptPath    string
 	ReceiptName    string
 	UnitID         string
 	PaymentCode    string
 	CreatedBy      string
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	Type           AccountType
+	CondominiumID  string
+	AmountCents    int64
 }
 
 // EffectiveStatus returns overdue when the account is pending and its due date

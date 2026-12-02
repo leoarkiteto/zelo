@@ -22,22 +22,35 @@ type AccountStore interface {
 	Update(ctx context.Context, a domain.FinancialAccount) error
 	// SetStatus transitions an account's status, optionally recording the
 	// settlement date.
-	SetStatus(ctx context.Context, id, condominiumID string, status domain.AccountStatus, settlementDate *time.Time) error
+	SetStatus(
+		ctx context.Context,
+		id, condominiumID string,
+		status domain.AccountStatus,
+		settlementDate *time.Time,
+	) error
 	// List returns accounts of a condominium matching the filter.
-	List(ctx context.Context, condominiumID string, f AccountFilter) ([]domain.FinancialAccount, error)
+	List(
+		ctx context.Context,
+		condominiumID string,
+		f AccountFilter,
+	) ([]domain.FinancialAccount, error)
 	// ListPage returns one page of accounts matching the filter and the clamped
 	// page descriptor (count and LIMIT/OFFSET in the database).
-	ListPage(ctx context.Context, condominiumID string, f AccountFilter, requested int) ([]domain.FinancialAccount, pagination.Page, error)
+	ListPage(
+		ctx context.Context,
+		condominiumID string,
+		f AccountFilter,
+		requested int,
+	) ([]domain.FinancialAccount, pagination.Page, error)
 }
 
 // AccountFilter carries the list filters (contracts/http-routes.md).
 type AccountFilter struct {
+	Month    time.Time
 	Query    string
 	Type     domain.AccountType
 	Category domain.Category
 	Status   domain.AccountStatus
-	// Month is the first day of the period month; zero time means no period filter.
-	Month time.Time
 }
 
 // MonthSummary is the dashboard projection for one month (research.md R5).
@@ -53,7 +66,11 @@ type MonthSummary struct {
 // SummaryStore computes monthly aggregates.
 type SummaryStore interface {
 	// SummaryForMonth computes the summary for the month containing month.
-	SummaryForMonth(ctx context.Context, condominiumID string, month time.Time) (MonthSummary, error)
+	SummaryForMonth(
+		ctx context.Context,
+		condominiumID string,
+		month time.Time,
+	) (MonthSummary, error)
 }
 
 // OverviewStore is the read-only persistence port for the financial overview.
@@ -62,12 +79,24 @@ type SummaryStore interface {
 // Boundaries passed in are UTC first-of-month values compared against DATE columns.
 type OverviewStore interface {
 	// MonthlyRealized returns settled flows grouped by settlement month (sparse).
-	MonthlyRealized(ctx context.Context, condominiumID string, start, end time.Time) ([]MonthFlow, error)
+	MonthlyRealized(
+		ctx context.Context,
+		condominiumID string,
+		start, end time.Time,
+	) ([]MonthFlow, error)
 	// RealizedByCategory returns settled totals grouped by type and category.
-	RealizedByCategory(ctx context.Context, condominiumID string, start, end time.Time) ([]CategoryTotal, error)
+	RealizedByCategory(
+		ctx context.Context,
+		condominiumID string,
+		start, end time.Time,
+	) ([]CategoryTotal, error)
 	// CurrentPosition returns the pending receivable/payable of the month
 	// [monthStart, monthEnd) and the overdue receivables before today.
-	CurrentPosition(ctx context.Context, condominiumID string, monthStart, monthEnd, today time.Time) (CurrentPosition, error)
+	CurrentPosition(
+		ctx context.Context,
+		condominiumID string,
+		monthStart, monthEnd, today time.Time,
+	) (CurrentPosition, error)
 	// SettlementYears returns distinct settlement years, descending.
 	SettlementYears(ctx context.Context, condominiumID string) ([]int, error)
 }
@@ -89,13 +118,25 @@ type QuotaStore interface {
 	// WithLockedBudget opens a transaction, locks the budget row FOR UPDATE
 	// (scoped by condominium), runs fn and commits when fn returns nil;
 	// otherwise it rolls back. ErrNotFound when the budget is missing.
-	WithLockedBudget(ctx context.Context, condoID, budgetID string, fn func(ctx context.Context, b LockedBudget) error) error
+	WithLockedBudget(
+		ctx context.Context,
+		condoID, budgetID string,
+		fn func(ctx context.Context, b LockedBudget) error,
+	) error
 	// WithLockedIssue is WithLockedBudget for issuing: the callback gets
 	// LockedIssue, the only interface that can insert issuances and charges.
-	WithLockedIssue(ctx context.Context, condoID, budgetID string, fn func(ctx context.Context, b LockedIssue) error) error
+	WithLockedIssue(
+		ctx context.Context,
+		condoID, budgetID string,
+		fn func(ctx context.Context, b LockedIssue) error,
+	) error
 	// WithLockedIssuance opens a transaction and locks the issuance row FOR
 	// UPDATE; it never locks the budget.
-	WithLockedIssuance(ctx context.Context, condoID, issuanceID string, fn func(ctx context.Context, i LockedIssuance) error) error
+	WithLockedIssuance(
+		ctx context.Context,
+		condoID, issuanceID string,
+		fn func(ctx context.Context, i LockedIssuance) error,
+	) error
 	// CreateBudget inserts a draft budget; domain.ErrBudgetExists when the
 	// condominium already has a budget for the year.
 	CreateBudget(ctx context.Context, b Budget) (string, error)
@@ -104,7 +145,11 @@ type QuotaStore interface {
 	GetBudget(ctx context.Context, condoID, budgetID string) (BudgetDetail, error)
 	ListIssuances(ctx context.Context, condoID, budgetID string) ([]IssuanceSummary, error)
 	// ActiveIssuanceFor returns the active (issued) issuance of a period, if any.
-	ActiveIssuanceFor(ctx context.Context, condoID, budgetID string, periodIndex int) (IssuanceSummary, bool, error)
+	ActiveIssuanceFor(
+		ctx context.Context,
+		condoID, budgetID string,
+		periodIndex int,
+	) (IssuanceSummary, bool, error)
 	// UnitReceivables returns all receivables of a unit with quota period info.
 	UnitReceivables(ctx context.Context, condoID, unitID string) ([]StatementRow, error)
 	// ReceiptData returns the receivable joined with condominium, unit and
@@ -114,15 +159,29 @@ type QuotaStore interface {
 	// unitIDs is not empty) and the approved budget of today's year. The
 	// condominium-wide debtors aggregate is computed only when includeDebtors is
 	// true (syndic viewer); otherwise the debtor fields are zero.
-	CardData(ctx context.Context, condoID string, unitIDs []string, today time.Time, includeDebtors bool) (CardRows, error)
+	CardData(
+		ctx context.Context,
+		condoID string,
+		unitIDs []string,
+		today time.Time,
+		includeDebtors bool,
+	) (CardRows, error)
 	// CreateExtraordinary inserts the extraordinary quota, its installment
 	// issuances and every charge (receivable plus quota_charges row) in ONE
 	// transaction and returns the quota id.
-	CreateExtraordinary(ctx context.Context, e NewExtraordinary, installments []NewInstallment) (string, error)
+	CreateExtraordinary(
+		ctx context.Context,
+		e NewExtraordinary,
+		installments []NewInstallment,
+	) (string, error)
 	// WithLockedExtraordinary opens a transaction, locks the extraordinary
 	// quota row FOR UPDATE (scoped by condominium), runs fn and commits when fn
 	// returns nil. ErrNotFound when it is missing. It locks nothing else.
-	WithLockedExtraordinary(ctx context.Context, condoID, id string, fn func(ctx context.Context, e LockedExtraordinary) error) error
+	WithLockedExtraordinary(
+		ctx context.Context,
+		condoID, id string,
+		fn func(ctx context.Context, e LockedExtraordinary) error,
+	) error
 	// ListExtraordinaries lists the condominium's extraordinary quotas, newest first.
 	ListExtraordinaries(ctx context.Context, condoID string) ([]ExtraordinarySummary, error)
 	// GetExtraordinary returns one extraordinary quota with its installments;
@@ -136,7 +195,11 @@ type QuotaStore interface {
 	// It locks nothing else, so it cannot invert the order used by the issuance
 	// and extraordinary cancels (which only lock their own row and then update
 	// account rows). ErrNotFound when the receivable is missing.
-	WithLockedQuotaAccount(ctx context.Context, condoID, accountID string, fn func(ctx context.Context, a LockedQuotaAccount) error) error
+	WithLockedQuotaAccount(
+		ctx context.Context,
+		condoID, accountID string,
+		fn func(ctx context.Context, a LockedQuotaAccount) error,
+	) error
 	// DebtorRows returns, in one set-based query, one row per unit with at least
 	// one pending receivable due before today, with its active occupants, sorted
 	// by total descending.
@@ -151,16 +214,14 @@ type QuotaStore interface {
 
 // QuotaAccount is a receivable seen by the settle path.
 type QuotaAccount struct {
+	DueDate       time.Time
 	ID            string
 	CondominiumID string
 	UnitID        string
 	Title         string
-	AmountCents   int64
-	DueDate       time.Time
 	Status        domain.AccountStatus
-	// IsQuota is true when the receivable is a quota charge (ordinary or
-	// installment); a late fee receivable is never a quota charge.
-	IsQuota bool
+	AmountCents   int64
+	IsQuota       bool
 }
 
 // NewLateFee is the late fee receivable inserted when the late fee is applied.
@@ -253,10 +314,18 @@ type QuotaLinks interface {
 // OccupancyLister lists the units a user currently occupies; satisfied by
 // *store.UnitStore.
 type OccupancyLister interface {
-	ListActiveOccupanciesForUser(ctx context.Context, userID, condominiumID string) ([]model.ActiveUnit, error)
+	ListActiveOccupanciesForUser(
+		ctx context.Context,
+		userID, condominiumID string,
+	) ([]model.ActiveUnit, error)
 }
 
 // AuditRecorder records security-relevant events.
 type AuditRecorder interface {
-	RecordEvent(ctx context.Context, userID *string, eventType model.AuditEventType, details map[string]any) error
+	RecordEvent(
+		ctx context.Context,
+		userID *string,
+		eventType model.AuditEventType,
+		details map[string]any,
+	) error
 }

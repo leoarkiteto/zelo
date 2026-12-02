@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/leoarkiteto/zelo/internal/features/tickets/domain"
 	"github.com/leoarkiteto/zelo/internal/features/tickets/services"
@@ -22,13 +23,23 @@ func (h *Handler) ticketsGET(w http.ResponseWriter, r *http.Request) {
 
 	shell, err := httpx.ShellData(r, h.deps.Roles, "/tickets")
 	if err != nil {
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "tickets.error.load_session"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "tickets.error.load_session"),
+		)
 		return
 	}
 	tickets, page, err := h.deps.Tickets.ListMinePage(r.Context(), u.ID, sess.CondominiumID,
 		pagination.Parse(r.URL.Query().Get("page")))
 	if err != nil {
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "tickets.error.load"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "tickets.error.load"),
+		)
 		return
 	}
 	data := tickettemplates.TicketsPageData{
@@ -57,7 +68,12 @@ func (h *Handler) ticketsNewGET(w http.ResponseWriter, r *http.Request) {
 	}
 	shell, err := httpx.ShellData(r, h.deps.Roles, "/tickets/new")
 	if err != nil {
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "tickets.error.load_session"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "tickets.error.load_session"),
+		)
 		return
 	}
 	httpx.Render(w, r, tickettemplates.TicketsNewPage(tickettemplates.TicketsNewPageData{
@@ -78,11 +94,16 @@ func (h *Handler) ticketsCreatePOST(w http.ResponseWriter, r *http.Request) {
 		Description: r.FormValue("description"),
 	}
 
-	ticket, err := h.deps.Tickets.CreateTicket(r.Context(), u.ID, sess.CondominiumID, services.TicketInput{
-		Title:       values.Title,
-		Category:    domain.TicketCategory(values.Category),
-		Description: values.Description,
-	})
+	ticket, err := h.deps.Tickets.CreateTicket(
+		r.Context(),
+		u.ID,
+		sess.CondominiumID,
+		services.TicketInput{
+			Title:       values.Title,
+			Category:    domain.TicketCategory(values.Category),
+			Description: values.Description,
+		},
+	)
 	if err != nil {
 		h.renderCreateError(w, r, values, err)
 		return
@@ -97,7 +118,12 @@ func (h *Handler) inboxGET(w http.ResponseWriter, r *http.Request) {
 
 	shell, err := httpx.ShellData(r, h.deps.Roles, "/tickets/inbox")
 	if err != nil {
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "tickets.error.load_session"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "tickets.error.load_session"),
+		)
 		return
 	}
 	raw := r.URL.Query().Get("status")
@@ -111,7 +137,12 @@ func (h *Handler) inboxGET(w http.ResponseWriter, r *http.Request) {
 	tickets, page, err := h.deps.Tickets.ListInboxPage(r.Context(), sess.CondominiumID, status,
 		pagination.Parse(r.URL.Query().Get("page")))
 	if err != nil {
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "tickets.error.load"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "tickets.error.load"),
+		)
 		return
 	}
 	data := tickettemplates.TicketsInboxPageData{
@@ -148,7 +179,12 @@ func (h *Handler) ticketDetailGET(w http.ResponseWriter, r *http.Request) {
 	}
 	isSyndic, err := h.isSyndic(r, u.ID, sess.CondominiumID)
 	if err != nil {
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "tickets.error.load_session"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "tickets.error.load_session"),
+		)
 		return
 	}
 	if !isSyndic && ticket.AuthorID != u.ID {
@@ -157,12 +193,22 @@ func (h *Handler) ticketDetailGET(w http.ResponseWriter, r *http.Request) {
 	}
 	replies, err := h.deps.Tickets.ListReplies(r.Context(), id)
 	if err != nil {
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "tickets.error.load"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "tickets.error.load"),
+		)
 		return
 	}
 	shell, err := httpx.ShellData(r, h.deps.Roles, "/tickets/"+id)
 	if err != nil {
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "tickets.error.load_session"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "tickets.error.load_session"),
+		)
 		return
 	}
 	httpx.Render(w, r, tickettemplates.TicketDetailPage(tickettemplates.TicketDetailPageData{
@@ -199,11 +245,21 @@ func (h *Handler) ticketClosePOST(w http.ResponseWriter, r *http.Request) {
 	if err := h.deps.Tickets.CloseTicket(r.Context(), u.ID, id, sess.CondominiumID); err != nil {
 		switch {
 		case errors.Is(err, services.ErrNotFound):
-			httpx.RenderError(w, r, http.StatusNotFound, i18n.T(locale, "tickets.error.ticket_gone"))
+			httpx.RenderError(
+				w,
+				r,
+				http.StatusNotFound,
+				i18n.T(locale, "tickets.error.ticket_gone"),
+			)
 		case errors.Is(err, services.ErrClosed):
 			httpx.RenderError(w, r, http.StatusBadRequest, i18n.T(locale, "tickets.error.not_open"))
 		default:
-			httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "tickets.error.close"))
+			httpx.RenderError(
+				w,
+				r,
+				http.StatusInternalServerError,
+				i18n.T(locale, "tickets.error.close"),
+			)
 		}
 		return
 	}
@@ -214,7 +270,12 @@ func (h *Handler) ticketClosePOST(w http.ResponseWriter, r *http.Request) {
 
 // ticketView builds the display shape of a ticket. When unit codes are
 // available they are resolved through the handler's unit lister.
-func (h *Handler) ticketView(locale i18n.Language, r *http.Request, t domain.Ticket, replies []domain.TicketReply) tickettemplates.TicketView {
+func (h *Handler) ticketView(
+	locale i18n.Language,
+	r *http.Request,
+	t domain.Ticket,
+	replies []domain.TicketReply,
+) tickettemplates.TicketView {
 	unitCodes := map[string]string{}
 	if t.UnitID != "" {
 		units, err := h.deps.Units.ListUnitsForCondominium(r.Context(), t.CondominiumID)
@@ -253,20 +314,28 @@ func (h *Handler) isSyndic(r *http.Request, userID, condominiumID string) (bool,
 	if err != nil {
 		return false, err
 	}
-	for _, role := range roles {
-		if role == model.RoleSyndic {
-			return true, nil
-		}
+	if slices.Contains(roles, model.RoleSyndic) {
+		return true, nil
 	}
 	return false, nil
 }
 
-func (h *Handler) renderCreateError(w http.ResponseWriter, r *http.Request, values tickettemplates.FormValues, err error) {
+func (h *Handler) renderCreateError(
+	w http.ResponseWriter,
+	r *http.Request,
+	values tickettemplates.FormValues,
+	err error,
+) {
 	locale := i18n.LanguageFrom(r.Context())
 	sess := httpx.CurrentSession(r)
 	shell, shellErr := httpx.ShellData(r, h.deps.Roles, "/tickets/new")
 	if shellErr != nil {
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "tickets.error.load_session"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "tickets.error.load_session"),
+		)
 		return
 	}
 	data := tickettemplates.TicketsNewPageData{
@@ -292,7 +361,7 @@ func (h *Handler) renderCreateError(w http.ResponseWriter, r *http.Request, valu
 	httpx.Render(w, r, tickettemplates.TicketsNewPage(data))
 }
 
-func (h *Handler) renderReplyError(w http.ResponseWriter, r *http.Request, id string, err error) {
+func (h *Handler) renderReplyError(w http.ResponseWriter, r *http.Request, _ string, err error) {
 	locale := i18n.LanguageFrom(r.Context())
 	switch {
 	case errors.Is(err, services.ErrNotFound):
@@ -300,9 +369,19 @@ func (h *Handler) renderReplyError(w http.ResponseWriter, r *http.Request, id st
 	case errors.Is(err, services.ErrClosed):
 		httpx.RenderError(w, r, http.StatusBadRequest, i18n.T(locale, "tickets.error.not_open"))
 	case errors.Is(err, services.ErrInvalidContent):
-		httpx.RenderError(w, r, http.StatusBadRequest, i18n.T(locale, "tickets.error.reply_content"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusBadRequest,
+			i18n.T(locale, "tickets.error.reply_content"),
+		)
 	default:
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "tickets.error.reply"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "tickets.error.reply"),
+		)
 	}
 }
 
@@ -312,7 +391,12 @@ func (h *Handler) renderTicketGone(w http.ResponseWriter, r *http.Request, err e
 	case errors.Is(err, services.ErrNotFound):
 		httpx.RenderError(w, r, http.StatusNotFound, i18n.T(locale, "tickets.error.ticket_gone"))
 	default:
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "tickets.error.load"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "tickets.error.load"),
+		)
 	}
 }
 

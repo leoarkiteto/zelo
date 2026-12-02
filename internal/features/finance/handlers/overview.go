@@ -3,6 +3,7 @@ package handlers
 import (
 	"log"
 	"net/http"
+	"slices"
 
 	financetemplates "github.com/leoarkiteto/zelo/internal/features/finance/templates"
 	"github.com/leoarkiteto/zelo/internal/shared/httpx"
@@ -39,7 +40,12 @@ func (h *Handler) overviewGET(w http.ResponseWriter, r *http.Request) {
 			httpx.Render(w, r, financetemplates.OverviewError(locale, period.Param()))
 			return
 		}
-		httpx.RenderError(w, r, http.StatusInternalServerError, i18n.T(locale, "finance.error.load"))
+		httpx.RenderError(
+			w,
+			r,
+			http.StatusInternalServerError,
+			i18n.T(locale, "finance.error.load"),
+		)
 	}
 
 	ov, err := h.deps.Finance.Overview(r.Context(), sess.CondominiumID, period)
@@ -48,13 +54,7 @@ func (h *Handler) overviewGET(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	roles := middleware.RolesFrom(r.Context())
-	isSyndic := false
-	for _, role := range roles {
-		if role == model.RoleSyndic {
-			isSyndic = true
-			break
-		}
-	}
+	isSyndic := slices.Contains(roles, model.RoleSyndic)
 	data := financetemplates.OverviewData{
 		Locale:   locale,
 		Overview: ov,

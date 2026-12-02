@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/leoarkiteto/zelo/internal/features/finance/domain"
 	"github.com/leoarkiteto/zelo/internal/features/finance/services"
 	"github.com/leoarkiteto/zelo/internal/shared/model"
@@ -32,7 +33,10 @@ func scanQuotaAccount(r rowScanner) (services.QuotaAccount, error) {
 }
 
 // QuotaAccount reads a receivable and whether it is a quota charge, without locking.
-func (s *QuotaStore) QuotaAccount(ctx context.Context, condoID, accountID string) (services.QuotaAccount, error) {
+func (s *QuotaStore) QuotaAccount(
+	ctx context.Context,
+	condoID, accountID string,
+) (services.QuotaAccount, error) {
 	a, err := scanQuotaAccount(s.db.QueryRowContext(ctx, quotaAccountSelect, condoID, accountID))
 	if err != nil {
 		return services.QuotaAccount{}, mapQuotaErr("quota account", err)
@@ -44,7 +48,8 @@ func (s *QuotaStore) QuotaAccount(ctx context.Context, condoID, accountID string
 // lock (and nothing else: no issuance, budget or extraordinary row is locked,
 // so the order of the cancel paths cannot be inverted).
 func (s *QuotaStore) WithLockedQuotaAccount(ctx context.Context, condoID, accountID string,
-	fn func(ctx context.Context, a services.LockedQuotaAccount) error) error {
+	fn func(ctx context.Context, a services.LockedQuotaAccount) error,
+) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin locked quota account: %w", err)
@@ -107,7 +112,8 @@ func (l *lockedQuotaAccount) InsertLateFee(in services.NewLateFee) (string, erro
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
 		l.acc.CondominiumID, l.acc.ID, id, d.FineCents, d.InterestCents, d.DaysLate, d.FeeBP, d.InterestBP, d.GraceDays); err != nil {
 		var pe *pgconn.PgError
-		if errors.As(err, &pe) && pe.Code == "23505" && pe.ConstraintName == "quota_late_fees_quota_account_unique" {
+		if errors.As(err, &pe) && pe.Code == "23505" &&
+			pe.ConstraintName == "quota_late_fees_quota_account_unique" {
 			return "", domain.ErrNotEditable // a late fee already exists for this quota
 		}
 		return "", mapQuotaErr("insert late fee", err)
@@ -117,7 +123,10 @@ func (l *lockedQuotaAccount) InsertLateFee(in services.NewLateFee) (string, erro
 
 // LateFeeOrigins returns, for those of the account ids that are late fee
 // receivables, the origin quota period and the stored breakdown, in one query.
-func (s *QuotaStore) LateFeeOrigins(ctx context.Context, ids []string) (map[string]domain.LateFeeOrigin, error) {
+func (s *QuotaStore) LateFeeOrigins(
+	ctx context.Context,
+	ids []string,
+) (map[string]domain.LateFeeOrigin, error) {
 	out := map[string]domain.LateFeeOrigin{}
 	if len(ids) == 0 {
 		return out, nil
@@ -138,7 +147,17 @@ func (s *QuotaStore) LateFeeOrigins(ctx context.Context, ids []string) (map[stri
 		var id, code string
 		var d domain.LateFeeDetail
 		var ps periodScan
-		dest := append([]any{&id, &d.FineCents, &d.InterestCents, &d.DaysLate, &d.FeeBP, &d.InterestBP, &d.GraceDays}, ps.dest()...)
+		dest := append(
+			[]any{
+				&id,
+				&d.FineCents,
+				&d.InterestCents,
+				&d.DaysLate,
+				&d.FeeBP,
+				&d.InterestBP,
+				&d.GraceDays,
+			},
+			ps.dest()...)
 		if err := rows.Scan(append(dest, &code)...); err != nil {
 			return nil, err
 		}
@@ -152,7 +171,11 @@ func (s *QuotaStore) LateFeeOrigins(ctx context.Context, ids []string) (map[stri
 // are each pre-aggregated per unit in a CTE and joined once, so a unit with
 // several occupants and several overdue receivables is not fanned out and the
 // number of queries does not depend on the number of units (NFR-5, R7).
-func (s *QuotaStore) DebtorRows(ctx context.Context, condoID string, today time.Time) ([]services.DebtorRow, error) {
+func (s *QuotaStore) DebtorRows(
+	ctx context.Context,
+	condoID string,
+	today time.Time,
+) ([]services.DebtorRow, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		WITH overdue AS (
 			SELECT unit_id, count(*) AS n, SUM(amount_cents) AS total, MIN(due_date) AS oldest
@@ -184,9 +207,12 @@ func (s *QuotaStore) DebtorRows(ctx context.Context, condoID string, today time.
 		if err := rows.Scan(&r.UnitID, &r.UnitCode, &r.OverdueCount, &r.OverdueTotalCents, &r.OldestDue, &list); err != nil {
 			return nil, err
 		}
-		for _, line := range strings.Split(list, "\n") {
+		for line := range strings.SplitSeq(list, "\n") {
 			if email, typ, ok := strings.Cut(line, "\t"); ok {
-				r.Occupants = append(r.Occupants, services.DebtorOccupant{Email: email, Type: model.OccupancyType(typ)})
+				r.Occupants = append(
+					r.Occupants,
+					services.DebtorOccupant{Email: email, Type: model.OccupancyType(typ)},
+				)
 			}
 		}
 		out = append(out, r)
@@ -195,7 +221,11 @@ func (s *QuotaStore) DebtorRows(ctx context.Context, condoID string, today time.
 }
 
 // OverdueQuotaRows lists the pending quota charges due before today.
-func (s *QuotaStore) OverdueQuotaRows(ctx context.Context, condoID string, today time.Time) ([]services.OverdueQuota, error) {
+func (s *QuotaStore) OverdueQuotaRows(
+	ctx context.Context,
+	condoID string,
+	today time.Time,
+) ([]services.OverdueQuota, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT fa.unit_id, fa.amount_cents, fa.due_date
 		FROM finance_accounts fa
@@ -219,7 +249,11 @@ func (s *QuotaStore) OverdueQuotaRows(ctx context.Context, condoID string, today
 
 // ReserveTotals sums the reserve part of the quota charges by account status
 // (canceled charges count nowhere) and the part settled in the calendar year.
-func (s *QuotaStore) ReserveTotals(ctx context.Context, condoID string, year int) (services.ReserveTotals, error) {
+func (s *QuotaStore) ReserveTotals(
+	ctx context.Context,
+	condoID string,
+	year int,
+) (services.ReserveTotals, error) {
 	var t services.ReserveTotals
 	err := s.db.QueryRowContext(ctx, `
 		SELECT COALESCE(SUM(qc.reserve_cents) FILTER (WHERE fa.status = 'settled'), 0),

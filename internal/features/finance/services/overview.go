@@ -47,13 +47,16 @@ type CategoryShare struct {
 
 // Overview is the presentation-ready financial overview of a condominium.
 type Overview struct {
-	Period                                    domain.Period
-	Months                                    []MonthPoint
-	TotalInCents, TotalOutCents, BalanceCents int64
-	InByCategory, OutByCategory               []CategoryShare // desc, zero omitted
-	Current                                   CurrentPosition // always "now", independent of Period
-	Years                                     []int
-	Empty                                     bool // TotalIn == 0 && TotalOut == 0
+	Period        domain.Period
+	Months        []MonthPoint
+	InByCategory  []CategoryShare
+	OutByCategory []CategoryShare
+	Years         []int
+	Current       CurrentPosition
+	TotalInCents  int64
+	TotalOutCents int64
+	BalanceCents  int64
+	Empty         bool
 }
 
 type monthKey struct {
@@ -69,7 +72,11 @@ func (s *FinanceService) ResolvePeriod(raw string) domain.Period {
 // Overview builds the realized overview of the period plus the current
 // position. today is derived once as s.Now().UTC() and passed to
 // CurrentPosition truncated to UTC midnight.
-func (s *FinanceService) Overview(ctx context.Context, condominiumID string, p domain.Period) (Overview, error) {
+func (s *FinanceService) Overview(
+	ctx context.Context,
+	condominiumID string,
+	p domain.Period,
+) (Overview, error) {
 	today := s.Now().UTC()
 	curStart := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, time.UTC)
 	curEnd := curStart.AddDate(0, 1, 0)

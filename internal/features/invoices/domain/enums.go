@@ -12,6 +12,8 @@
 // anywhere in this package (NFR-1).
 package domain
 
+import "slices"
+
 // DocumentType is the kind of fiscal document received from a fornecedor.
 type DocumentType string
 
@@ -47,12 +49,7 @@ func RegistrableDocumentTypes() []DocumentType {
 
 // Valid reports whether d is a known stored value.
 func (d DocumentType) Valid() bool {
-	for _, v := range AllDocumentTypes() {
-		if d == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(AllDocumentTypes(), d)
 }
 
 // Registrable reports whether d may be used to register a fatura in phase 1.
@@ -84,12 +81,7 @@ func AllExpenseTypes() []ExpenseType {
 
 // Valid reports whether e is a known value.
 func (e ExpenseType) Valid() bool {
-	for _, v := range AllExpenseTypes() {
-		if e == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(AllExpenseTypes(), e)
 }
 
 // LabelKey is the i18n key of the display name.
@@ -132,12 +124,7 @@ func AllCategories() []Category {
 
 // Valid reports whether c is a known value.
 func (c Category) Valid() bool {
-	for _, v := range AllCategories() {
-		if c == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(AllCategories(), c)
 }
 
 // LabelKey is the i18n key of the display name.
@@ -166,12 +153,7 @@ func AllPaymentMethods() []PaymentMethod {
 
 // Valid reports whether m is a known value.
 func (m PaymentMethod) Valid() bool {
-	for _, v := range AllPaymentMethods() {
-		if m == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(AllPaymentMethods(), m)
 }
 
 // LabelKey is the i18n key of the display name.
@@ -193,12 +175,7 @@ func AllFiscalRegions() []FiscalRegion {
 
 // Valid reports whether r is a known value.
 func (r FiscalRegion) Valid() bool {
-	for _, v := range AllFiscalRegions() {
-		if r == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(AllFiscalRegions(), r)
 }
 
 // LabelKey is the i18n key of the display name.
@@ -257,17 +234,18 @@ const (
 
 // AllPaymentStatuses lists the five statuses.
 func AllPaymentStatuses() []PaymentStatus {
-	return []PaymentStatus{StatusPendente, StatusParcialmentePago, StatusPago, StatusAnulado, StatusRascunho}
+	return []PaymentStatus{
+		StatusPendente,
+		StatusParcialmentePago,
+		StatusPago,
+		StatusAnulado,
+		StatusRascunho,
+	}
 }
 
 // Valid reports whether p is a known value.
 func (p PaymentStatus) Valid() bool {
-	for _, v := range AllPaymentStatuses() {
-		if p == v {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(AllPaymentStatuses(), p)
 }
 
 // LabelKey is the i18n key of the display name.

@@ -33,88 +33,81 @@ func (d Division) Valid() bool { return d == DivisionShare || d == DivisionEqual
 
 // ExtraordinaryInput is the syndic's input of an extraordinary quota.
 type ExtraordinaryInput struct {
-	Description  string
-	TotalCents   int64
-	Division     Division
-	Installments int
-	// FirstDueDate is the due date of installment 1; its day must be 1..28.
 	FirstDueDate time.Time
+	Description  string
+	Division     Division
+	TotalCents   int64
+	Installments int
 }
 
 // NewExtraordinary is the extraordinary quota header to insert.
 type NewExtraordinary struct {
+	FirstDueDate  time.Time
 	CondominiumID string
 	Description   string
-	TotalCents    int64
 	Division      Division
-	Installments  int
-	FirstDueDate  time.Time
 	CreatedBy     string
+	TotalCents    int64
+	Installments  int
 }
 
 // NewInstallment is one installment issuance to insert (reserve is always 0).
 // Charges has only the units with a positive amount.
 type NewInstallment struct {
-	Number     int // 1..N
-	TotalCents int64
 	DueDate    time.Time
 	Charges    []NewCharge
+	Number     int
+	TotalCents int64
 }
 
 // ExtraordinaryInstallment is one installment of a preview.
 type ExtraordinaryInstallment struct {
-	Number     int
 	DueDate    time.Time
+	Number     int
 	TotalCents int64
 }
 
 // ExtraordinaryUnit is the preview of one unit: its amount in each installment.
 type ExtraordinaryUnit struct {
-	UnitID   string
-	Code     string
-	SharePPM int
-	// PerInstallmentCents has one entry per installment, in order (0 = no receivable).
+	UnitID              string
+	Code                string
 	PerInstallmentCents []int64
+	SharePPM            int
 	TotalCents          int64
 }
 
 // ExtraordinaryPreview is the preview shown before confirming (FR-9).
 type ExtraordinaryPreview struct {
 	Description  string
-	TotalCents   int64
 	Division     Division
 	Installments []ExtraordinaryInstallment
-	// Units has the units with a positive share.
-	Units  []ExtraordinaryUnit
-	SumPPM int
+	Units        []ExtraordinaryUnit
+	TotalCents   int64
+	SumPPM       int
 }
 
 // ExtraordinarySummary is an extraordinary quota in the list (FR-12).
 type ExtraordinarySummary struct {
-	ID            string
-	CondominiumID string
-	Description   string
-	TotalCents    int64
-	Division      Division
-	Installments  int
-	FirstDueDate  time.Time
-	Status        domain.IssuanceStatus // issued | canceled
-	CreatedBy     string
-	CreatedAt     time.Time
-	CanceledAt    *time.Time
-	// ChargeCount is the number of receivables over all installments;
-	// SettledCount how many are settled.
-	ChargeCount  int
-	SettledCount int
-	// SettledInstallments counts the installments whose receivables are all settled.
+	CreatedAt           time.Time
+	FirstDueDate        time.Time
+	CanceledAt          *time.Time
+	Division            Division
+	CreatedBy           string
+	CondominiumID       string
+	ID                  string
+	Description         string
+	Status              domain.IssuanceStatus
+	TotalCents          int64
+	Installments        int
+	SettledCount        int
+	ChargeCount         int
 	SettledInstallments int
 }
 
 // ExtraordinaryDetail is an extraordinary quota with its installments.
 type ExtraordinaryDetail struct {
-	ExtraordinarySummary
-	// Issuances are the installment issuances by number (PeriodIndex).
 	Issuances []IssuanceSummary
+	ExtraordinarySummary
 }
 
 // DueDateOf is the due date of installment n.
@@ -122,24 +115,41 @@ func (e ExtraordinarySummary) DueDateOf(n int) time.Time {
 	return domain.InstallmentDueDate(e.FirstDueDate, n)
 }
 
-func (s *QuotaService) auditLogged(ctx context.Context, actorID string, ev model.AuditEventType, details map[string]any) {
+func (s *QuotaService) auditLogged(
+	ctx context.Context,
+	actorID string,
+	ev model.AuditEventType,
+	details map[string]any,
+) {
 	if err := s.audit(ctx, actorID, ev, details); err != nil {
 		slog.Error("finance: record extraordinary quota audit", "event", string(ev), "error", err)
 	}
 }
 
 // computeExtraordinary validates the input and computes the preview (pure).
-func computeExtraordinary(in ExtraordinaryInput, shares []domain.ShareInput) (ExtraordinaryPreview, error) {
+func computeExtraordinary(
+	in ExtraordinaryInput,
+	shares []domain.ShareInput,
+) (ExtraordinaryPreview, error) {
 	in.Description = strings.TrimSpace(in.Description)
-	p := ExtraordinaryPreview{Description: in.Description, TotalCents: in.TotalCents, Division: in.Division, SumPPM: sumShares(shares)}
-	if in.Description == "" || utf8.RuneCountInString(in.Description) > maxExtraordinaryDescription ||
-		in.TotalCents <= 0 || !in.Division.Valid() || in.FirstDueDate.IsZero() {
+	p := ExtraordinaryPreview{
+		Description: in.Description,
+		TotalCents:  in.TotalCents,
+		Division:    in.Division,
+		SumPPM:      sumShares(shares),
+	}
+	if in.Description == "" ||
+		utf8.RuneCountInString(in.Description) > maxExtraordinaryDescription ||
+		in.TotalCents <= 0 ||
+		!in.Division.Valid() ||
+		in.FirstDueDate.IsZero() {
 		return p, domain.ErrInvalidExtraordinary
 	}
 	if d := in.FirstDueDate.Day(); d < 1 || d > 28 {
 		return p, domain.ErrInvalidExtraordinary
 	}
-	if in.Installments < 1 || in.Installments > maxInstallments || in.TotalCents < int64(in.Installments) {
+	if in.Installments < 1 || in.Installments > maxInstallments ||
+		in.TotalCents < int64(in.Installments) {
 		return p, domain.ErrInvalidInstallments
 	}
 	if in.Division == DivisionShare && p.SumPPM != permille.Total {
@@ -151,8 +161,10 @@ func computeExtraordinary(in ExtraordinaryInput, shares []domain.ShareInput) (Ex
 	parts := domain.SplitInstallments(in.TotalCents, in.Installments)
 	for _, sh := range shares {
 		if sh.SharePPM > 0 {
-			p.Units = append(p.Units, ExtraordinaryUnit{UnitID: sh.UnitID, Code: sh.Code, SharePPM: sh.SharePPM,
-				PerInstallmentCents: make([]int64, in.Installments)})
+			p.Units = append(p.Units, ExtraordinaryUnit{
+				UnitID: sh.UnitID, Code: sh.Code, SharePPM: sh.SharePPM,
+				PerInstallmentCents: make([]int64, in.Installments),
+			})
 		}
 	}
 	for n, amount := range parts {
@@ -174,7 +186,11 @@ func computeExtraordinary(in ExtraordinaryInput, shares []domain.ShareInput) (Ex
 }
 
 // PreviewExtraordinary previews an extraordinary quota (FR-9, FR-10).
-func (s *QuotaService) PreviewExtraordinary(ctx context.Context, condoID string, in ExtraordinaryInput) (ExtraordinaryPreview, error) {
+func (s *QuotaService) PreviewExtraordinary(
+	ctx context.Context,
+	condoID string,
+	in ExtraordinaryInput,
+) (ExtraordinaryPreview, error) {
 	shares, err := s.unitShares(ctx, condoID)
 	if err != nil {
 		return ExtraordinaryPreview{}, err
@@ -185,7 +201,11 @@ func (s *QuotaService) PreviewExtraordinary(ctx context.Context, condoID string,
 // CreateExtraordinary issues every installment atomically (FR-11, NFR-2): one
 // pending receivable per unit with a positive amount, category extraordinary
 // income. It returns the extraordinary quota id.
-func (s *QuotaService) CreateExtraordinary(ctx context.Context, actorID, condoID string, in ExtraordinaryInput) (string, error) {
+func (s *QuotaService) CreateExtraordinary(
+	ctx context.Context,
+	actorID, condoID string,
+	in ExtraordinaryInput,
+) (string, error) {
 	shares, err := s.unitShares(ctx, condoID)
 	if err != nil {
 		return "", err
@@ -206,7 +226,13 @@ func (s *QuotaService) CreateExtraordinary(ctx context.Context, actorID, condoID
 			inst[i].Charges = append(inst[i].Charges, NewCharge{
 				UnitID: u.UnitID, SharePPM: u.SharePPM,
 				// Neutral fallback; views render the localised title from the quota period.
-				Title:       fmt.Sprintf("Quota extraordinária %s %d/%d %s", pv.Description, pi.Number, n, u.Code),
+				Title: fmt.Sprintf(
+					"Quota extraordinária %s %d/%d %s",
+					pv.Description,
+					pi.Number,
+					n,
+					u.Code,
+				),
 				AmountCents: amount, BaseCents: amount, ReserveCents: 0,
 				DueDate: pi.DueDate, CreatedBy: actorID,
 			})
@@ -227,12 +253,18 @@ func (s *QuotaService) CreateExtraordinary(ctx context.Context, actorID, condoID
 }
 
 // ListExtraordinaries lists the condominium's extraordinary quotas (FR-12).
-func (s *QuotaService) ListExtraordinaries(ctx context.Context, condoID string) ([]ExtraordinarySummary, error) {
+func (s *QuotaService) ListExtraordinaries(
+	ctx context.Context,
+	condoID string,
+) ([]ExtraordinarySummary, error) {
 	return s.Store.ListExtraordinaries(ctx, condoID)
 }
 
 // GetExtraordinary returns one extraordinary quota with its installments.
-func (s *QuotaService) GetExtraordinary(ctx context.Context, condoID, id string) (ExtraordinaryDetail, error) {
+func (s *QuotaService) GetExtraordinary(
+	ctx context.Context,
+	condoID, id string,
+) (ExtraordinaryDetail, error) {
 	return s.Store.GetExtraordinary(ctx, condoID, id)
 }
 
@@ -240,20 +272,25 @@ func (s *QuotaService) GetExtraordinary(ctx context.Context, condoID, id string)
 // receivables is settled (FR-12, NFR-2). It locks only the parent row.
 func (s *QuotaService) CancelExtraordinary(ctx context.Context, actorID, condoID, id string) error {
 	var ex ExtraordinarySummary
-	err := s.Store.WithLockedExtraordinary(ctx, condoID, id, func(_ context.Context, e LockedExtraordinary) error {
-		ex = e.Extraordinary()
-		if ex.Status != domain.IssuanceIssued {
-			return ErrIssuanceNotActive
-		}
-		affected, total, err := e.CancelPendingCharges()
-		if err != nil {
-			return err
-		}
-		if affected != total {
-			return domain.ErrExtraordinaryHasSettled // rolls the transaction back
-		}
-		return e.MarkCanceled(s.now())
-	})
+	err := s.Store.WithLockedExtraordinary(
+		ctx,
+		condoID,
+		id,
+		func(_ context.Context, e LockedExtraordinary) error {
+			ex = e.Extraordinary()
+			if ex.Status != domain.IssuanceIssued {
+				return ErrIssuanceNotActive
+			}
+			affected, total, err := e.CancelPendingCharges()
+			if err != nil {
+				return err
+			}
+			if affected != total {
+				return domain.ErrExtraordinaryHasSettled // rolls the transaction back
+			}
+			return e.MarkCanceled(s.now())
+		},
+	)
 	if err != nil {
 		return err
 	}

@@ -221,14 +221,12 @@ func DueDate(year int, p Periodicity, periodIndex, dueDay int) time.Time {
 // charges and the unit code. It is rendered per locale at display time; the
 // stored account title is only a neutral fallback.
 type QuotaPeriod struct {
-	Year        int
-	Periodicity Periodicity
-	Index       int
-	UnitCode    string
-
-	// Extraordinary quotas only; zero values mean an ordinary quota.
+	Periodicity  Periodicity
+	UnitCode     string
 	Kind         QuotaKind
 	Description  string
+	Year         int
+	Index        int
 	Installment  int
 	Installments int
 }

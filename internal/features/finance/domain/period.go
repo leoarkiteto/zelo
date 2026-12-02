@@ -17,10 +17,10 @@ const (
 
 // Period is a month-aligned half-open interval [Start, End), UTC.
 type Period struct {
+	Start time.Time
+	End   time.Time
 	Kind  PeriodKind
-	Year  int       // set when Kind == PeriodYear
-	Start time.Time // first day of the first month
-	End   time.Time // first day of the month after the last month
+	Year  int
 }
 
 func monthStart(y int, m time.Month) time.Time {
