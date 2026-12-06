@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "kitVersion": "0.2.2-beta",
+  "kitVersion": "0.8.0-beta",
   "installedAt": "2026-11-14T13:47:48.283Z",
-  "updatedAt": "2026-11-14T13:47:48.283Z",
+  "updatedAt": "2026-12-06T19:05:37.168Z",
   "entries": [
     {
-      "path": ".factory/config.json",
+      "path": ".fabwright/config.json",
       "component": "config",
       "ownership": "file",
       "sha256": "3a6d06d9f3c22d9e10e6e04c6b196bb77eb25f15de7f69e08e5090587dc6d831"
@@ -14,29 +14,29 @@
       "path": ".gitignore",
       "component": "gitignore-block",
       "ownership": "block",
-      "sha256": "8004f3389ad5ef451b2a1b2ecbceefe074670735d684e82deb62fafe7981ce19"
+      "sha256": "a5ebdcd36ae06b21382dbec2357ad049813e5f57b05db74b2a84f68b32adbf6b"
     },
     {
       "path": ".claude/settings.local.json",
       "component": "settings-permissions",
       "ownership": "entries",
-      "sha256": "ec3d6257321d3277bfe0a8f4d0b05370a83b2f70f8ffe1dbd35b46c6171c7cb2",
+      "sha256": "4fdcd40095c430ec29e7fdb2ee33df6c59bcf7d987c86f00d38cbcc38028b66c",
       "addedEntries": [
-        "allow:Bash(factory-state *)",
-        "allow:Edit(/.factory/**)",
         "deny:Read(./.env)",
         "deny:Read(./.env.*)",
         "deny:Read(./**/*.pem)",
         "deny:Read(./**/*.key)",
         "deny:Read(./**/secrets/**)",
-        "deny:Bash(git push *)"
+        "deny:Bash(git push *)",
+        "allow:Bash(fabwright-state *)",
+        "allow:Edit(/.fabwright/**)"
       ]
     },
     {
-      "path": ".claude/rules/factory-workflow.md",
+      "path": ".claude/rules/fabwright-workflow.md",
       "component": "rules",
       "ownership": "file",
-      "sha256": "f4621eb9488dbbeaf00f3facd0c17ca2b7194ebc1754bce8ba2ddba64ab6317d"
+      "sha256": "c15dfa2cb9f44cfe2adc9f2671f3b3cfa834444ca1a0c74a4cf0cdfda0a5a964"
     }
   ]
 }

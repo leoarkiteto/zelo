@@ -4,7 +4,7 @@
   "validation": {
     "commands": {
       "format": "gofmt -w {file}",
-      "lint": "go vet ./...",
+      "lint": "make lint",
       "test": "make test",
       "build": "make build"
     }
