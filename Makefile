@@ -29,6 +29,9 @@ tailwind:
 test:
 	go test ./...
 
+lint:
+	go vet ./...
+
 check:
 	go test ./...
 	scripts/check-feature-boundaries.sh
