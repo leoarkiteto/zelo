@@ -71,8 +71,8 @@ func TestPaginationMiddlePageOrderAndItems(t *testing.T) {
 	if strings.Contains(html, "Página 2 de 25</") || !strings.Contains(html, `aria-label="Paginação, Página 2 de 25"`) {
 		t.Errorf("position must only be in the nav aria-label: %q", html)
 	}
-	if !strings.Contains(html, "flex flex-wrap items-center justify-center gap-2") {
-		t.Errorf("row classes: %q", html)
+	if !strings.Contains(html, `<nav class="flex flex-wrap items-center justify-center gap-2 py-4"`) {
+		t.Errorf("row classes (centred, wrapping, padded away from the list): %q", html)
 	}
 	if !strings.Contains(html, `<span class="hidden sm:inline">Primeira</span>`) || !strings.Contains(html, ">first_page<") || !strings.Contains(html, ">chevron_left<") || !strings.Contains(html, ">chevron_right<") || !strings.Contains(html, ">last_page<") {
 		t.Errorf("edge labels and icons: %q", html)

@@ -57,7 +57,7 @@ func TestRolesPaginationLinksAfterPOSTError(t *testing.T) {
 		if !strings.Contains(body, "user20@example.com") || strings.Contains(body, "user21@example.com") {
 			t.Errorf("%s %s: page 1 should list user01..user20 only", method, path)
 		}
-		if !strings.Contains(body, `href="/roles?page=2"`) {
+		if !strings.Contains(body, `href="/roles?page=2" data-pagination="next"`) {
 			t.Errorf("%s %s: next link should be /roles?page=2", method, path)
 		}
 		if strings.Contains(body, "/roles/assign?") || strings.Contains(body, "/roles/revoke?") {

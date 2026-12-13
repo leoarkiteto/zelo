@@ -121,8 +121,8 @@ func TestUnitsListPaginates(t *testing.T) {
 	if !strings.Contains(body, "U20") || strings.Contains(body, "U21") {
 		t.Errorf("page 1 should hold U01..U20 only")
 	}
-	if !strings.Contains(body, "page=2") {
-		t.Errorf("page 1 missing next link")
+	if !strings.Contains(body, `href="/condominium/units?page=2" data-pagination="next"`) {
+		t.Errorf("page 1 missing next link to /condominium/units?page=2")
 	}
 	// The share sum covers all 25 units (250%), not just the page.
 	if !strings.Contains(body, "250") {

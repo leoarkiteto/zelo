@@ -62,7 +62,7 @@ func paginationNavLabel(p PaginationProps) string {
 
 templ Pagination(p PaginationProps) {
 	if p.TotalPages > 1 {
-		<nav class="flex flex-wrap items-center justify-center gap-2" aria-label={ paginationNavLabel(p) }>
+		<nav class="flex flex-wrap items-center justify-center gap-2 py-4" aria-label={ paginationNavLabel(p) }>
 			@paginationEdge(p, "first", p.FirstHref, atoms.IconKindFirstPage, "pagination.first", true)
 			@paginationEdge(p, "prev", p.PrevHref, atoms.IconKindChevronLeft, "pagination.previous", true)
 			for _, it := range p.Items {
