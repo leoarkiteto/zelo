@@ -30,6 +30,7 @@ import (
 	tickethandlers "github.com/leoarkiteto/zelo/internal/features/tickets/handlers"
 	ticketrepositories "github.com/leoarkiteto/zelo/internal/features/tickets/repositories"
 	ticketservices "github.com/leoarkiteto/zelo/internal/features/tickets/services"
+	"github.com/leoarkiteto/zelo/internal/shared/assets"
 	"github.com/leoarkiteto/zelo/internal/shared/config"
 	"github.com/leoarkiteto/zelo/internal/shared/middleware"
 	"github.com/leoarkiteto/zelo/internal/shared/security"
@@ -236,6 +237,7 @@ func main() {
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
+	assets.Configure("web/static")
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("web/static"))))
 
 	var root http.Handler = mux

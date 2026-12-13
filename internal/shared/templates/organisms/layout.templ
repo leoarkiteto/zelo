@@ -5,6 +5,7 @@ import (
 
 	atoms "github.com/leoarkiteto/zelo/internal/shared/templates/atoms"
 
+	"github.com/leoarkiteto/zelo/internal/shared/assets"
 	"github.com/leoarkiteto/zelo/internal/shared/i18n"
 )
 
@@ -40,13 +41,16 @@ templ Layout(title string, locale i18n.Language, shell *ShellData, body templ.Co
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{  title } · zelo</title>
-			<link rel="stylesheet" href="/static/css/output.css"/>
+			// output.css and app.js carry ?v=<content hash> (internal/shared/assets)
+			// so browsers fetch them again after a rebuild; vendored pinned files
+			// (htmx, alpine) keep plain URLs.
+			<link rel="stylesheet" href={ assets.URL("/static/css/output.css") }/>
 			<script src="/static/js/htmx.min.js" defer></script>
 			// Load order is load-bearing: app.js registers the Alpine components
 			// on `alpine:init`, and the Alpine CSP build calls Alpine.start() from
 			// a microtask, which fires before the next deferred script runs. Keep
 			// app.js ahead of alpine-csp.min.js — organisms_test.go locks this.
-			<script src="/static/js/app.js" defer></script>
+			<script src={ assets.URL("/static/js/app.js") } defer></script>
 			<script src="/static/js/alpine-csp.min.js" defer></script>
 		</head>
 		<body>
