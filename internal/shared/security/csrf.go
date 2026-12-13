@@ -2,8 +2,17 @@ package security
 
 import (
 	"crypto/subtle"
+	"encoding/base64"
 	"fmt"
 )
+
+// ValidCSRFTokenFormat reports whether s has the shape NewCSRFToken produces:
+// base64url (no padding) of exactly 32 bytes. It checks format only, not
+// authenticity.
+func ValidCSRFTokenFormat(s string) bool {
+	b, err := base64.RawURLEncoding.DecodeString(s)
+	return err == nil && len(b) == 32
+}
 
 // NewCSRFToken returns a fresh random CSRF token.
 func NewCSRFToken() (string, error) {

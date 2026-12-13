@@ -23,7 +23,7 @@ func (h *Handler) registerGET(w http.ResponseWriter, r *http.Request) {
 		httpx.RenderError(w, r, http.StatusGone, "This invitation is invalid, expired, or already used. Please contact the syndic.")
 		return
 	}
-	csrf := httpx.SetAnonymousCSRF(w)
+	csrf := httpx.SetAnonymousCSRF(w, r)
 	httpx.Render(w, r, templates.RegisterPage(templates.RegisterPageData{
 		Token:        token,
 		InvitedEmail: inv.InvitedEmail,

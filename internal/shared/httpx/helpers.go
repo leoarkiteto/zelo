@@ -30,9 +30,13 @@ func RenderError(w http.ResponseWriter, r *http.Request, status int, message str
 	}))
 }
 
-// SetAnonymousCSRF issues a double-submit CSRF cookie for public forms and
-// returns the token to embed in the form.
-func SetAnonymousCSRF(w http.ResponseWriter) string {
+// SetAnonymousCSRF returns the token to embed in a public form. If the request
+// already carries a well-formed zelo_csrf cookie it is reused and no cookie is
+// set; otherwise a new double-submit CSRF cookie is issued.
+func SetAnonymousCSRF(w http.ResponseWriter, r *http.Request) string {
+	if c, err := r.Cookie("zelo_csrf"); err == nil && security.ValidCSRFTokenFormat(c.Value) {
+		return c.Value
+	}
 	tok, err := security.NewCSRFToken()
 	if err != nil {
 		return ""

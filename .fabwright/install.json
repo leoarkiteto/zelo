@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "kitVersion": "0.8.0-beta",
+  "kitVersion": "0.11.1-beta",
   "installedAt": "2026-11-14T13:47:48.283Z",
-  "updatedAt": "2026-12-06T19:05:37.168Z",
+  "updatedAt": "2026-12-13T01:40:52.979Z",
   "entries": [
     {
       "path": ".fabwright/config.json",
@@ -37,6 +37,21 @@
       "component": "rules",
       "ownership": "file",
       "sha256": "c15dfa2cb9f44cfe2adc9f2671f3b3cfa834444ca1a0c74a4cf0cdfda0a5a964"
+    },
+    {
+      "path": ".claude/settings.local.json",
+      "component": "discovery-permissions",
+      "ownership": "entries",
+      "sha256": "c9a567e66075996707e804d76d9719b2b9036eff07c005559151640f0cdb990d",
+      "addedEntries": [
+        "allow:Read(~/.claude/skills/domain-modeling/**)"
+      ]
+    },
+    {
+      "path": "CLAUDE.md",
+      "component": "claude-md-block",
+      "ownership": "block",
+      "sha256": "eb1b3ac1e1d2485dc62f94a5c886c8155eaf5fad1c54da59a4d56191859aec75"
     }
   ]
 }

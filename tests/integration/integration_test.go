@@ -243,6 +243,9 @@ func composeApp(t *testing.T, db *sql.DB, redisClient *redis.Client) http.Handle
 			Now:       time.Now,
 		},
 	})
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("../../web/static"))))
 
 	var root http.Handler = mux

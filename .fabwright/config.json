@@ -8,5 +8,8 @@
       "test": "make test",
       "build": "make build"
     }
+  },
+  "verification": {
+    "secretNames": ["TEST_USER_EMAIL", "TEST_USER_PASSWORD"]
   }
 }

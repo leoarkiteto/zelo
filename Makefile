@@ -11,7 +11,7 @@ run:
 build:
 	go build -o bin/web ./cmd/web
 
-dev:
+dev: templ tailwind
 	air
 
 migrate:

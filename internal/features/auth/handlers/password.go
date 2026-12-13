@@ -13,7 +13,7 @@ import (
 
 func (h *Handler) forgotGET(w http.ResponseWriter, r *http.Request) {
 	httpx.Render(w, r, templates.ForgotPasswordPage(templates.ForgotPasswordPageData{
-		CSRF:   httpx.SetAnonymousCSRF(w),
+		CSRF:   httpx.SetAnonymousCSRF(w, r),
 		Locale: i18n.Default(),
 	}))
 }
@@ -46,7 +46,7 @@ func (h *Handler) resetGET(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.Render(w, r, templates.ResetPasswordPage(templates.ResetPasswordPageData{
 		Token:  token,
-		CSRF:   httpx.SetAnonymousCSRF(w),
+		CSRF:   httpx.SetAnonymousCSRF(w, r),
 		Locale: i18n.Default(),
 	}))
 }

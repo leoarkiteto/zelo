@@ -12,7 +12,7 @@ import (
 
 func (h *Handler) loginGET(w http.ResponseWriter, r *http.Request) {
 	httpx.Render(w, r, templates.LoginPage(templates.LoginPageData{
-		CSRF:   httpx.SetAnonymousCSRF(w),
+		CSRF:   httpx.SetAnonymousCSRF(w, r),
 		Locale: i18n.Default(),
 	}))
 }

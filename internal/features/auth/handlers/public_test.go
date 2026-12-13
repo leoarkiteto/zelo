@@ -3,7 +3,10 @@ package handlers
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/leoarkiteto/zelo/internal/shared/security"
 )
 
 // Public-route behavior that does not require a database.
@@ -37,6 +40,27 @@ func TestResetGETMissingToken(t *testing.T) {
 	h.resetGET(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", rec.Code)
+	}
+}
+
+func TestForgotGETReusesWellFormedCookie(t *testing.T) {
+	tok, err := security.NewCSRFToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &Handler{}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/password/forgot", nil)
+	req.AddCookie(&http.Cookie{Name: "zelo_csrf", Value: tok})
+	h.forgotGET(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	if got := rec.Header().Values("Set-Cookie"); len(got) != 0 {
+		t.Fatalf("Set-Cookie = %v, want none", got)
+	}
+	if !strings.Contains(rec.Body.String(), `name="csrf_token" value="`+tok+`"`) {
+		t.Fatal("form does not render the existing cookie token as csrf_token")
 	}
 }
 

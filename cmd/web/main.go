@@ -233,6 +233,9 @@ func main() {
 	financehandlers.RegisterRoutes(mux, financeDeps)
 	invoicehandlers.RegisterRoutes(mux, invoicesDeps)
 	tickethandlers.RegisterRoutes(mux, ticketsDeps)
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("web/static"))))
 
 	var root http.Handler = mux

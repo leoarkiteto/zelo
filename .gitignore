@@ -32,4 +32,5 @@ node_modules/
 
 # fabwright:begin v1
 .fabwright/workflows/
+.fabwright/playwright-mcp/
 # fabwright:end

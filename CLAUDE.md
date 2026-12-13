@@ -126,3 +126,9 @@ tickets, roles/invitations, profile, i18n). Module path:
   order is load-bearing — and MUST keep template directives to bare identifiers,
   because the CSP build's evaluator rejects `!x`, method arguments, arrow
   functions, template literals, and globals.
+
+<!-- fabwright:begin v1 -->
+## Fabwright
+
+Development requests in this repository run through the `fabwright` plugin. The user types `/fabwright:start <request>`, and `/fabwright:resume [ID]` continues a workflow. Workflow state in `.fabwright/workflows/` changes only through `fabwright-state`; never edit manifests directly.
+<!-- fabwright:end -->
