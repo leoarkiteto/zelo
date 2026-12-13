@@ -64,7 +64,7 @@ func (h *Handler) invitationsRevoke(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, i18n.T(i18n.LanguageFrom(r.Context()), "invitations.error.revoke"), http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/invitations", http.StatusSeeOther)
+	http.Redirect(w, r, invitationsPath, http.StatusSeeOther)
 }
 
 func (h *Handler) renderInvitationsWithError(w http.ResponseWriter, r *http.Request, message string) {
@@ -80,7 +80,7 @@ func (h *Handler) renderInvitationsWithError(w http.ResponseWriter, r *http.Requ
 
 func (h *Handler) invitationsData(r *http.Request, flash string) (templates.InvitationsPageData, error) {
 	sess := httpx.CurrentSession(r)
-	shell, err := httpx.ShellData(r, h.deps.Roles, "/invitations")
+	shell, err := httpx.ShellData(r, h.deps.Roles, invitationsPath)
 	if err != nil {
 		return templates.InvitationsPageData{}, err
 	}
@@ -121,7 +121,7 @@ func (h *Handler) invitationsData(r *http.Request, flash string) (templates.Invi
 		CSRF:        sess.CSRFToken,
 		Units:       unitOptions,
 		Invitations: views,
-		Pagination:  molecules.PaginationFrom(locale, page, "/invitations", r.URL.Query(), "page"),
+		Pagination:  molecules.PaginationFrom(locale, page, invitationsPath, r.URL.Query(), "page"),
 		Flash:       flash,
 	}, nil
 }

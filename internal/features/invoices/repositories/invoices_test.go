@@ -414,7 +414,8 @@ func TestListFiltersAndTotals(t *testing.T) {
 		t.Fatalf("page 4 = %+v", p4.Rows)
 	}
 	p5, _ := f.invoices.List(ctx, f.condo, domain.ListFilter{Page: 5, PageSize: 1})
-	if len(p5.Rows) != 0 || p5.RowCount != 4 {
+	// A page past the last clamps to the last page (FR-4).
+	if len(p5.Rows) != 1 || p5.Rows[0].ID != a || p5.Page != 4 || p5.RowCount != 4 {
 		t.Fatalf("page 5 = %+v", p5)
 	}
 

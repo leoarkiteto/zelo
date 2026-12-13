@@ -80,14 +80,6 @@ func (f *fakeTickets) CloseTicket(_ context.Context, _, id, _ string) error {
 	return f.closeErr
 }
 
-func (f *fakeTickets) ListMine(context.Context, string, string) ([]domain.Ticket, error) {
-	return f.listMine, nil
-}
-
-func (f *fakeTickets) ListInbox(context.Context, string, domain.TicketStatus) ([]domain.Ticket, error) {
-	return f.listInbox, nil
-}
-
 func (f *fakeTickets) ListMinePage(_ context.Context, _, _ string, requested int) ([]domain.Ticket, pagination.Page, error) {
 	rows, p := pagination.Slice(f.listMine, requested)
 	return rows, p, nil

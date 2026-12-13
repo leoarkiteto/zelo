@@ -13,6 +13,7 @@ import (
 	"github.com/leoarkiteto/zelo/internal/shared/httpx"
 	"github.com/leoarkiteto/zelo/internal/shared/money"
 	"github.com/leoarkiteto/zelo/internal/shared/pagination"
+	"github.com/leoarkiteto/zelo/internal/shared/templates/molecules"
 )
 
 const listPath = "/invoices"
@@ -60,8 +61,9 @@ func (h *Handler) listGET(w http.ResponseWriter, r *http.Request) {
 		Locale:     locale(r),
 		CSRF:       httpx.CurrentSession(r).CSRFToken,
 		Filter:     f,
-		Query:      r.URL.Query(),
-		Flash:      flashText(r, "invoices.flash.", "draft_deleted"),
+		Pagination: molecules.PaginationFrom(locale(r),
+			pagination.NewSized(res.Page, res.RowCount, res.PageSize), listPath, r.URL.Query(), "page"),
+		Flash: flashText(r, "invoices.flash.", "draft_deleted"),
 	}))
 }
 

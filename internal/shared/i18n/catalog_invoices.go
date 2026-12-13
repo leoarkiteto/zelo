@@ -103,10 +103,6 @@ var enInvoices = mergeMessages(exemptionMessages("VAT exemption reason"), map[Me
 	"invoices.filter.due_to":     "Due to",
 	"invoices.totals.title":      "Totals of the filtered invoices",
 	"invoices.totals.note":       "Totals cover every page of the filter and exclude drafts and annulled invoices.",
-	"invoices.list.pagination":   "Pagination",
-	"invoices.list.page_of":      "Page %d of %d",
-	"invoices.list.previous":     "Previous",
-	"invoices.list.next":         "Next",
 
 	// Form
 	"invoices.form.title_new":                 "New invoice",
@@ -378,10 +374,6 @@ var ptbrInvoices = mergeMessages(exemptionMessages("Motivo de isenção de IVA")
 	"invoices.filter.due_to":     "Vencimento até",
 	"invoices.totals.title":      "Totais das faturas filtradas",
 	"invoices.totals.note":       "Os totais abrangem todas as páginas do filtro e excluem rascunhos e faturas anuladas.",
-	"invoices.list.pagination":   "Paginação",
-	"invoices.list.page_of":      "Página %d de %d",
-	"invoices.list.previous":     "Anterior",
-	"invoices.list.next":         "Próxima",
 
 	// Form
 	"invoices.form.title_new":                 "Nova fatura",
@@ -653,10 +645,6 @@ var ptptInvoices = mergeMessages(exemptionMessages("Motivo de isenção de IVA")
 	"invoices.filter.due_to":     "Vencimento até",
 	"invoices.totals.title":      "Totais das faturas filtradas",
 	"invoices.totals.note":       "Os totais abrangem todas as páginas do filtro e excluem rascunhos e faturas anuladas.",
-	"invoices.list.pagination":   "Paginação",
-	"invoices.list.page_of":      "Página %d de %d",
-	"invoices.list.previous":     "Anterior",
-	"invoices.list.next":         "Seguinte",
 
 	// Form
 	"invoices.form.title_new":                 "Nova fatura",

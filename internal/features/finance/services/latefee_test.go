@@ -441,7 +441,7 @@ func TestLateFeeAccountsInGenericFlows(t *testing.T) {
 	}
 	svc.LateFeeLinks = links
 
-	rows, err := svc.ListAccountsWithFlags(ctx, "c1", AccountFilter{})
+	rows, _, err := svc.ListAccountsPageWithFlags(ctx, "c1", AccountFilter{}, 1)
 	if err != nil || links.calls != 1 {
 		t.Fatalf("rows=%d calls=%d err=%v", len(rows), links.calls, err)
 	}

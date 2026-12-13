@@ -131,24 +131,9 @@ func (s *AccountStore) SetStatus(ctx context.Context, id, condominiumID string, 
 	return nil
 }
 
-// List returns accounts of a condominium matching the filter.
-func (s *AccountStore) List(ctx context.Context, condominiumID string, f services.AccountFilter) ([]domain.FinancialAccount, error) {
-	whereSQL, params := accountWhere(condominiumID, f)
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT `+accountColumns+`
-		FROM finance_accounts
-		WHERE `+whereSQL+`
-		ORDER BY due_date, title`, params...)
-	if err != nil {
-		return nil, fmt.Errorf("list accounts: %w", err)
-	}
-	defer rows.Close()
-	return scanAccounts(rows)
-}
-
 // ListPage returns one page (pagination.PageSize rows) of the accounts matching
-// the filter, in the same order as List with id as a stable tie-breaker. The
-// requested page is clamped to the existing range.
+// the filter, ordered by due date, title and id. The requested page is clamped
+// to the existing range; a zero total skips the row query.
 func (s *AccountStore) ListPage(ctx context.Context, condominiumID string, f services.AccountFilter, requested int) ([]domain.FinancialAccount, pagination.Page, error) {
 	whereSQL, params := accountWhere(condominiumID, f)
 	var total int
@@ -184,7 +169,7 @@ const accountColumns = `id, condominium_id, account_type, title, category, amoun
 				receipt_name, unit_id, payment_code, created_by, created_at, updated_at`
 
 // accountWhere builds the WHERE clause (without the keyword) and its params
-// shared by List and ListPage.
+// used by ListPage.
 func accountWhere(condominiumID string, f services.AccountFilter) (string, []any) {
 	params := []any{condominiumID}
 	where := []string{"condominium_id = $1"}

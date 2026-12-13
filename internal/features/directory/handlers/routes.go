@@ -7,6 +7,13 @@ import (
 	"github.com/leoarkiteto/zelo/internal/shared/model"
 )
 
+// List paths, shared with the pagination links built by the handlers so a
+// POST error re-render links back to the GET list route.
+const (
+	directoryPath  = "/directory"
+	categoriesPath = "/directory/categories"
+)
+
 // RegisterRoutes registers the service directory routes on mux.
 func RegisterRoutes(mux *http.ServeMux, deps Deps) {
 	h := &Handler{deps: deps}
@@ -21,7 +28,7 @@ func RegisterRoutes(mux *http.ServeMux, deps Deps) {
 	)
 
 	mux.Handle(
-		"GET /directory",
+		"GET "+directoryPath,
 		middleware.RequireAuth(memberOnly(http.HandlerFunc(h.directoryGET))),
 	)
 	mux.Handle(
@@ -29,7 +36,7 @@ func RegisterRoutes(mux *http.ServeMux, deps Deps) {
 		middleware.RequireAuth(memberOnly(http.HandlerFunc(h.directoryNewGET))),
 	)
 	mux.Handle(
-		"POST /directory",
+		"POST "+directoryPath,
 		middleware.RequireAuth(memberOnly(http.HandlerFunc(h.directoryCreatePOST))),
 	)
 	mux.Handle(
@@ -49,11 +56,11 @@ func RegisterRoutes(mux *http.ServeMux, deps Deps) {
 		middleware.RequireAuth(syndicOnly(http.HandlerFunc(h.directoryDeletePOST))),
 	)
 	mux.Handle(
-		"GET /directory/categories",
+		"GET "+categoriesPath,
 		middleware.RequireAuth(syndicOnly(http.HandlerFunc(h.categoriesGET))),
 	)
 	mux.Handle(
-		"POST /directory/categories",
+		"POST "+categoriesPath,
 		middleware.RequireAuth(syndicOnly(http.HandlerFunc(h.categoriesCreatePOST))),
 	)
 	mux.Handle(

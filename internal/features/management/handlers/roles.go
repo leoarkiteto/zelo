@@ -55,7 +55,7 @@ func (h *Handler) changeRole(w http.ResponseWriter, r *http.Request, grant bool)
 	case err != nil:
 		http.Error(w, i18n.T(i18n.LanguageFrom(r.Context()), "roles.error.change"), http.StatusInternalServerError)
 	default:
-		http.Redirect(w, r, "/roles", http.StatusSeeOther)
+		http.Redirect(w, r, rolesPath, http.StatusSeeOther)
 	}
 }
 
@@ -71,7 +71,7 @@ func (h *Handler) renderRolesWithError(w http.ResponseWriter, r *http.Request, m
 
 func (h *Handler) rolesData(r *http.Request, message string) (templates.RolesPageData, error) {
 	sess := httpx.CurrentSession(r)
-	shell, err := httpx.ShellData(r, h.deps.Roles, "/roles")
+	shell, err := httpx.ShellData(r, h.deps.Roles, rolesPath)
 	if err != nil {
 		return templates.RolesPageData{}, err
 	}
@@ -100,7 +100,7 @@ func (h *Handler) rolesData(r *http.Request, message string) (templates.RolesPag
 		Locale:     locale,
 		CSRF:       sess.CSRFToken,
 		Users:      views,
-		Pagination: molecules.PaginationFrom(locale, page, "/roles", r.URL.Query(), "page"),
+		Pagination: molecules.PaginationFrom(locale, page, rolesPath, r.URL.Query(), "page"),
 		Error:      message,
 	}, nil
 }

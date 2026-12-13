@@ -142,19 +142,6 @@ func (s *FinanceService) IsQuotaAccount(ctx context.Context, accountID string) (
 	return s.isQuota(ctx, accountID)
 }
 
-// ListAccountsWithFlags is ListAccounts annotated with IsQuota using one batch lookup.
-func (s *FinanceService) ListAccountsWithFlags(
-	ctx context.Context,
-	condominiumID string,
-	f AccountFilter,
-) ([]AccountRow, error) {
-	accs, err := s.Accounts.List(ctx, condominiumID, f)
-	if err != nil {
-		return nil, err
-	}
-	return s.annotate(ctx, accs)
-}
-
 // ListAccountsPageWithFlags pages the accounts in the database first, then
 // annotates only the page's rows with the quota and late fee flags.
 func (s *FinanceService) ListAccountsPageWithFlags(
@@ -354,15 +341,6 @@ func (s *FinanceService) CancelAccount(
 		}
 	}
 	return nil
-}
-
-// ListAccounts returns the condominium's accounts matching the filter.
-func (s *FinanceService) ListAccounts(
-	ctx context.Context,
-	condominiumID string,
-	f AccountFilter,
-) ([]domain.FinancialAccount, error) {
-	return s.Accounts.List(ctx, condominiumID, f)
 }
 
 // Summary returns the dashboard projection for the month (FR-013).

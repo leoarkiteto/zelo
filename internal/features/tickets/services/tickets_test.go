@@ -40,34 +40,24 @@ func (f *fakeTicketStore) GetByID(_ context.Context, id string) (domain.Ticket, 
 	return t, nil
 }
 
-func (f *fakeTicketStore) ListMine(_ context.Context, condominiumID, authorID string) ([]domain.Ticket, error) {
-	var out []domain.Ticket
+func (f *fakeTicketStore) ListMinePage(_ context.Context, condominiumID, authorID string, requested int) ([]domain.Ticket, pagination.Page, error) {
+	var all []domain.Ticket
 	for _, t := range f.tickets {
 		if t.CondominiumID == condominiumID && t.AuthorID == authorID {
-			out = append(out, t)
+			all = append(all, t)
 		}
 	}
-	return out, nil
-}
-
-func (f *fakeTicketStore) ListInbox(_ context.Context, condominiumID string, status domain.TicketStatus) ([]domain.Ticket, error) {
-	var out []domain.Ticket
-	for _, t := range f.tickets {
-		if t.CondominiumID == condominiumID && (status == "" || t.Status == status) {
-			out = append(out, t)
-		}
-	}
-	return out, nil
-}
-
-func (f *fakeTicketStore) ListMinePage(ctx context.Context, condominiumID, authorID string, requested int) ([]domain.Ticket, pagination.Page, error) {
-	all, _ := f.ListMine(ctx, condominiumID, authorID)
 	rows, p := pagination.Slice(all, requested)
 	return rows, p, nil
 }
 
-func (f *fakeTicketStore) ListInboxPage(ctx context.Context, condominiumID string, status domain.TicketStatus, requested int) ([]domain.Ticket, pagination.Page, error) {
-	all, _ := f.ListInbox(ctx, condominiumID, status)
+func (f *fakeTicketStore) ListInboxPage(_ context.Context, condominiumID string, status domain.TicketStatus, requested int) ([]domain.Ticket, pagination.Page, error) {
+	var all []domain.Ticket
+	for _, t := range f.tickets {
+		if t.CondominiumID == condominiumID && (status == "" || t.Status == status) {
+			all = append(all, t)
+		}
+	}
 	rows, p := pagination.Slice(all, requested)
 	return rows, p, nil
 }
@@ -334,7 +324,7 @@ func TestListMinePageAndInboxPage(t *testing.T) {
 	}
 }
 
-// --- ListMine (US4) ---
+// --- ListMinePage (US4) ---
 
 func TestListMineReturnsOnlyOwnTickets(t *testing.T) {
 	store := newFakeTicketStore()
@@ -345,7 +335,7 @@ func TestListMineReturnsOnlyOwnTickets(t *testing.T) {
 	svc.CreateTicket(ctx, "a2", "c1", validInput())
 	svc.CreateTicket(ctx, "a1", "c1", validInput())
 
-	mine, err := svc.ListMine(ctx, "a1", "c1")
+	mine, _, err := svc.ListMinePage(ctx, "a1", "c1", 1)
 	if err != nil {
 		t.Fatalf("list mine: %v", err)
 	}
@@ -354,7 +344,7 @@ func TestListMineReturnsOnlyOwnTickets(t *testing.T) {
 	}
 	for _, tk := range mine {
 		if tk.AuthorID != "a1" {
-			t.Errorf("foreign ticket leaked into ListMine: %+v", tk)
+			t.Errorf("foreign ticket leaked into ListMinePage: %+v", tk)
 		}
 	}
 }

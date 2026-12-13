@@ -176,11 +176,12 @@ func (f *fakeListingStore) GetListingByID(
 	return l, nil
 }
 
-func (f *fakeListingStore) ListListings(
+func (f *fakeListingStore) ListListingsPage(
 	_ context.Context,
 	condominiumID, query, categoryID string,
-) ([]domain.ServiceProviderListing, error) {
-	var out []domain.ServiceProviderListing
+	requested int,
+) ([]domain.ServiceProviderListing, pagination.Page, error) {
+	var all []domain.ServiceProviderListing
 	for _, l := range f.listings {
 		if l.CondominiumID != condominiumID {
 			continue
@@ -194,17 +195,8 @@ func (f *fakeListingStore) ListListings(
 				continue
 			}
 		}
-		out = append(out, l)
+		all = append(all, l)
 	}
-	return out, nil
-}
-
-func (f *fakeListingStore) ListListingsPage(
-	ctx context.Context,
-	condominiumID, query, categoryID string,
-	requested int,
-) ([]domain.ServiceProviderListing, pagination.Page, error) {
-	all, _ := f.ListListings(ctx, condominiumID, query, categoryID)
 	sort.Slice(all, func(i, j int) bool { return all[i].Name < all[j].Name })
 	items, page := pagination.Slice(all, requested)
 	return items, page, nil
@@ -390,7 +382,7 @@ func TestCreateListingDuplicateFlow(t *testing.T) {
 	}
 }
 
-func TestSearchListings(t *testing.T) {
+func TestSearchListingsPageFilters(t *testing.T) {
 	svc, _, categories, _, _ := directoryFixture()
 	seedCategory(t, categories, "cat-1", "condo-1", "Plumber", true)
 	_, _, err := svc.CreateListing(context.Background(), "resident-1", "condo-1", ListingInput{
@@ -406,19 +398,19 @@ func TestSearchListings(t *testing.T) {
 		t.Fatalf("seed Bob Electrician: %v", err)
 	}
 
-	results, err := svc.SearchListings(context.Background(), "condo-1", "electrician", "")
+	results, _, err := svc.SearchListingsPage(context.Background(), "condo-1", "electrician", "", 1)
 	if err != nil || len(results) != 1 || results[0].Name != "Bob Electrician" {
-		t.Fatalf("SearchListings() = %v, %v", results, err)
+		t.Fatalf("SearchListingsPage() = %v, %v", results, err)
 	}
-	results, err = svc.SearchListings(context.Background(), "condo-1", "zzz-no-match", "")
+	results, _, err = svc.SearchListingsPage(context.Background(), "condo-1", "zzz-no-match", "", 1)
 	if err != nil || len(results) != 0 {
-		t.Fatalf("SearchListings(no match) = %v, %v", results, err)
+		t.Fatalf("SearchListingsPage(no match) = %v, %v", results, err)
 	}
-	if _, err := svc.SearchListings(context.Background(), "condo-1", "", "missing-category"); !errors.Is(
+	if _, _, err := svc.SearchListingsPage(context.Background(), "condo-1", "", "missing-category", 1); !errors.Is(
 		err,
 		ErrInvalidCategory,
 	) {
-		t.Fatalf("SearchListings(bad category) = %v, want ErrInvalidCategory", err)
+		t.Fatalf("SearchListingsPage(bad category) = %v, want ErrInvalidCategory", err)
 	}
 }
 

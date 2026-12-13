@@ -59,7 +59,7 @@ templ statementBody(data StatementPageData) {
 					@molecules.EmptyState(molecules.EmptyStateProps{Title: i18n.T(data.Locale, "quotas.statement.empty")})
 				} else {
 					@statementTable(data.Locale, data.Pending, false)
-						@molecules.Pagination(data.PendingPagination)
+					@molecules.Pagination(data.PendingPagination)
 				}
 			</section>
 			<section class="card">
@@ -70,7 +70,7 @@ templ statementBody(data StatementPageData) {
 					@molecules.EmptyState(molecules.EmptyStateProps{Title: i18n.T(data.Locale, "quotas.statement.empty_settled")})
 				} else {
 					@statementTable(data.Locale, data.Settled, true)
-						@molecules.Pagination(data.SettledPagination)
+					@molecules.Pagination(data.SettledPagination)
 				}
 			</section>
 			if len(data.Canceled) > 0 {

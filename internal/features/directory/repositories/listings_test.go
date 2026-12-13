@@ -180,13 +180,13 @@ func TestListingStoreLifecycle(t *testing.T) {
 	}
 
 	// Keyword search hits the name; category filter narrows.
-	results, err := store.ListListings(ctx, condoID, "plumb", "")
+	results, _, err := store.ListListingsPage(ctx, condoID, "plumb", "", 1)
 	if err != nil || len(results) != 1 {
-		t.Fatalf("ListListings('plumb') = %v, %v", results, err)
+		t.Fatalf("ListListingsPage('plumb') = %v, %v", results, err)
 	}
-	results, err = store.ListListings(ctx, condoID, "", categoryID)
+	results, _, err = store.ListListingsPage(ctx, condoID, "", categoryID, 1)
 	if err != nil || len(results) != 1 {
-		t.Fatalf("ListListings(category) = %v, %v", results, err)
+		t.Fatalf("ListListingsPage(category) = %v, %v", results, err)
 	}
 
 	// Duplicate detection.

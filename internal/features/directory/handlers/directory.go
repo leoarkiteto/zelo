@@ -438,7 +438,7 @@ func (h *Handler) directoryData(
 		Pagination: molecules.PaginationFrom(
 			locale,
 			page,
-			"/directory",
+			directoryPath,
 			r.URL.Query(),
 			"page",
 		),
@@ -523,7 +523,7 @@ func (h *Handler) categoriesData(
 		Pagination: molecules.PaginationFrom(
 			locale,
 			page,
-			"/directory/categories",
+			categoriesPath,
 			r.URL.Query(),
 			"page",
 		),

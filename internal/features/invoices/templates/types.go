@@ -71,11 +71,9 @@
 package templates
 
 import (
-	"net/url"
-
 	"github.com/leoarkiteto/zelo/internal/features/invoices/domain"
 	"github.com/leoarkiteto/zelo/internal/shared/i18n"
-	"github.com/leoarkiteto/zelo/internal/shared/pagination"
+	molecules "github.com/leoarkiteto/zelo/internal/shared/templates/molecules"
 	organisms "github.com/leoarkiteto/zelo/internal/shared/templates/organisms"
 )
 
@@ -233,10 +231,10 @@ type ListPageData struct {
 	Locale i18n.Language
 	CSRF   string
 	Filter domain.ListFilter
-	// Query is the request query, kept by the pagination links.
-	Query url.Values
-	Flash string
-	Error string
+	// Pagination is built by the handler from the request query.
+	Pagination molecules.PaginationProps
+	Flash      string
+	Error      string
 }
 
 // PaymentValues are the raw values of the payment form.
@@ -267,13 +265,13 @@ type ViewPageData struct {
 
 // SupplierListData backs the supplier list page.
 type SupplierListData struct {
-	Shell     *organisms.ShellData
-	Locale    i18n.Language
-	CSRF      string
-	Query     string
-	Suppliers []domain.Supplier
-	Page      pagination.Page
-	Flash     string
+	Shell      *organisms.ShellData
+	Locale     i18n.Language
+	CSRF       string
+	Query      string
+	Suppliers  []domain.Supplier
+	Pagination molecules.PaginationProps
+	Flash      string
 }
 
 // SupplierPageData backs the supplier create and edit form.

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -233,5 +234,33 @@ func TestExtraordinaryAndLateFeeTitlesPerLocale(t *testing.T) {
 			SettlementDate: &settled, IsLateFee: true, LateFeeOrigin: q2,
 		}}
 		check("recibo late fee", "/finance/f1/recibo", tt.lateFee)
+	}
+}
+
+func TestExtraordinaryListPaginatesInMemory(t *testing.T) {
+	user, sess := syndicSession()
+	var extras []services.ExtraordinarySummary
+	for i := 1; i <= 25; i++ {
+		extras = append(extras, services.ExtraordinarySummary{
+			ID: fmt.Sprintf("x%02d", i), Description: fmt.Sprintf("Extra-%02d", i),
+			TotalCents: 120000, Installments: 3, Status: domain.IssuanceIssued,
+		})
+	}
+	router := financeRouter(user, sess, quotaDeps(&fakeQuotas{extras: extras}, model.RoleSyndic))
+
+	body := get(router, "/finance/extraordinaries", false).Body.String()
+	if !strings.Contains(body, "Extra-01") || !strings.Contains(body, "Extra-20") || strings.Contains(body, "Extra-21") {
+		t.Errorf("page 1 must hold rows 1-20 only")
+	}
+	if !strings.Contains(body, "page=2") || !strings.Contains(body, ">Next<") {
+		t.Errorf("page 1 is missing the Next link")
+	}
+
+	body = get(router, "/finance/extraordinaries?page=2", false).Body.String()
+	if strings.Contains(body, "Extra-20") || !strings.Contains(body, "Extra-21") || !strings.Contains(body, "Extra-25") {
+		t.Errorf("page 2 must hold rows 21-25 only")
+	}
+	if strings.Contains(body, ">Next<") {
+		t.Errorf("last page must not link to a next page")
 	}
 }

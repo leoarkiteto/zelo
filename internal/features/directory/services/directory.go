@@ -108,21 +108,9 @@ func (s *DirectoryService) CreateListing(
 	return listing, false, nil
 }
 
-// SearchListings returns listings matching an optional keyword and category.
-func (s *DirectoryService) SearchListings(
-	ctx context.Context,
-	condominiumID, query, categoryID string,
-) ([]domain.ServiceProviderListing, error) {
-	if categoryID != "" {
-		if _, err := s.requireActiveCategory(ctx, condominiumID, categoryID); err != nil {
-			return nil, err
-		}
-	}
-	return s.Listings.ListListings(ctx, condominiumID, strings.TrimSpace(query), categoryID)
-}
-
-// SearchListingsPage is SearchListings for one page (requested is 1-based and
-// clamped); it returns the resolved pagination metadata.
+// SearchListingsPage returns one page of listings matching an optional keyword
+// and category (requested is 1-based and clamped); it returns the resolved
+// pagination metadata.
 func (s *DirectoryService) SearchListingsPage(
 	ctx context.Context,
 	condominiumID, query, categoryID string,
