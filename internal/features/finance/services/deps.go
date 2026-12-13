@@ -28,12 +28,6 @@ type AccountStore interface {
 		status domain.AccountStatus,
 		settlementDate *time.Time,
 	) error
-	// List returns accounts of a condominium matching the filter.
-	List(
-		ctx context.Context,
-		condominiumID string,
-		f AccountFilter,
-	) ([]domain.FinancialAccount, error)
 	// ListPage returns one page of accounts matching the filter and the clamped
 	// page descriptor (count and LIMIT/OFFSET in the database).
 	ListPage(

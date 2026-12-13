@@ -34,13 +34,26 @@ type UnitManager interface {
 	Update(ctx context.Context, actorID, condoID, unitID, code, share string) error
 }
 
+// InvitationManager is the invitation persistence the handlers need.
+// *store.InvitationStore satisfies it.
+type InvitationManager interface {
+	CreateInvitation(ctx context.Context, inv model.Invitation) (string, error)
+	RevokeInvitation(ctx context.Context, id string) error
+	ListInvitationsForCondominium(ctx context.Context, condominiumID string) ([]model.Invitation, error)
+}
+
+// UnitLister lists the units of a condominium. *store.UnitStore satisfies it.
+type UnitLister interface {
+	ListUnitsForCondominium(ctx context.Context, condominiumID string) ([]model.Unit, error)
+}
+
 // Deps are the collaborators used by management handlers.
 type Deps struct {
 	Roles       RoleStore
 	Audit       middleware.AuditRecorder
 	Tokens      security.TokenHasher
-	Invitations *store.InvitationStore
-	Units       *store.UnitStore
+	Invitations InvitationManager
+	Units       UnitLister
 	RoleService *services.RoleService
 	UnitService UnitManager
 

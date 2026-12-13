@@ -117,7 +117,7 @@ func TestTicketStoreListMineAndInbox(t *testing.T) {
 		t.Fatalf("create second: %v", err)
 	}
 
-	mine, err := store.ListMine(ctx, condoID, authorID)
+	mine, _, err := store.ListMinePage(ctx, condoID, authorID, 1)
 	if err != nil {
 		t.Fatalf("list mine: %v", err)
 	}
@@ -128,7 +128,7 @@ func TestTicketStoreListMineAndInbox(t *testing.T) {
 		t.Error("ListMine must return both tickets")
 	}
 
-	open, err := store.ListInbox(ctx, condoID, domain.StatusOpen)
+	open, _, err := store.ListInboxPage(ctx, condoID, domain.StatusOpen, 1)
 	if err != nil {
 		t.Fatalf("list open inbox: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestTicketStoreListMineAndInbox(t *testing.T) {
 		t.Errorf("open inbox must be FIFO (oldest first): %+v", open)
 	}
 
-	all, err := store.ListInbox(ctx, condoID, "")
+	all, _, err := store.ListInboxPage(ctx, condoID, "", 1)
 	if err != nil {
 		t.Fatalf("list all: %v", err)
 	}
@@ -245,14 +245,14 @@ func TestTicketStoreReplyAndCloseLifecycle(t *testing.T) {
 	}
 
 	// Closed tickets leave the open inbox.
-	open, err := store.ListInbox(ctx, condoID, domain.StatusOpen)
+	open, _, err := store.ListInboxPage(ctx, condoID, domain.StatusOpen, 1)
 	if err != nil {
 		t.Fatalf("list open inbox: %v", err)
 	}
 	if len(open) != 0 {
 		t.Errorf("open inbox after close = %d, want 0", len(open))
 	}
-	closedList, err := store.ListInbox(ctx, condoID, domain.StatusClosed)
+	closedList, _, err := store.ListInboxPage(ctx, condoID, domain.StatusClosed, 1)
 	if err != nil {
 		t.Fatalf("list closed inbox: %v", err)
 	}

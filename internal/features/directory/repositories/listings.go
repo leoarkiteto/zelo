@@ -125,25 +125,9 @@ func (s *ListingStore) GetListingByID(
 	return l, nil
 }
 
-// ListListings returns listings for a condominium, optionally filtered by an
-// escaped keyword query across name/category/notes and by category id.
-func (s *ListingStore) ListListings(
-	ctx context.Context,
-	condominiumID, query, categoryID string,
-) ([]domain.ServiceProviderListing, error) {
-	whereSQL, params := listingsWhere(condominiumID, query, categoryID)
-	rows, err := s.db.QueryContext(ctx, listingsSelect+`
-		WHERE `+whereSQL+`
-		ORDER BY l.name, l.id`, params...)
-	if err != nil {
-		return nil, fmt.Errorf("list listings: %w", err)
-	}
-	defer rows.Close()
-	return scanListings(rows)
-}
-
-// ListListingsPage returns one page of listings under the same filter and
-// ordering as ListListings, with pagination metadata clamped against the total.
+// ListListingsPage returns one page of listings for a condominium, optionally
+// filtered by an escaped keyword query across name/category/notes and by
+// category id, with pagination metadata clamped against the total.
 func (s *ListingStore) ListListingsPage(
 	ctx context.Context,
 	condominiumID, query, categoryID string,
@@ -159,6 +143,9 @@ func (s *ListingStore) ListListingsPage(
 		return nil, pagination.Page{}, fmt.Errorf("count listings: %w", err)
 	}
 	p := pagination.New(requested, total)
+	if total == 0 {
+		return nil, p, nil
+	}
 	n := len(params)
 	rows, err := s.db.QueryContext(ctx, listingsSelect+`
 		WHERE `+whereSQL+`
@@ -184,7 +171,7 @@ const listingsSelect = `
 		JOIN service_categories c ON c.id = l.category_id`
 
 // listingsWhere builds the WHERE clause (without the keyword) and its params,
-// shared by the unpaged and paged listing queries.
+// shared by the count and page listing queries.
 func listingsWhere(condominiumID, query, categoryID string) (string, []any) {
 	params := []any{condominiumID}
 	where := []string{"l.condominium_id = $1"}

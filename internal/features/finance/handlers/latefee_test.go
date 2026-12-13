@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -409,5 +410,36 @@ func TestSettleFirstSubmitButtonHasNoDecision(t *testing.T) {
 	first = first[:strings.Index(first, ">")]
 	if strings.Contains(first, "late_fee_decision") || !strings.Contains(first, `type="submit"`) {
 		t.Errorf("first button = %q, want a plain submit without decision", first)
+	}
+}
+
+func TestDebtorsPagePaginatesInMemory(t *testing.T) {
+	user, sess := syndicSession()
+	var debtors []services.Debtor
+	for i := 1; i <= 25; i++ {
+		debtors = append(debtors, services.Debtor{DebtorRow: services.DebtorRow{
+			UnitID: fmt.Sprintf("un%02d", i), UnitCode: fmt.Sprintf("U%02d", i), OverdueCount: 1, OverdueTotalCents: 1000,
+			OldestDue: time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC),
+		}, DaysLate: 5})
+	}
+	router := financeRouter(user, sess, quotaDeps(&fakeQuotas{debtors: debtors}, model.RoleSyndic))
+
+	body := get(router, "/finance/debtors", false).Body.String()
+	if n := strings.Count(body, "/finance/my-charges?unit="); n != 20 {
+		t.Errorf("page 1 rows = %d, want 20", n)
+	}
+	if !strings.Contains(body, "page=2") || !strings.Contains(body, ">Next<") {
+		t.Errorf("page 1 is missing the Next link")
+	}
+
+	body = get(router, "/finance/debtors?page=2", false).Body.String()
+	if n := strings.Count(body, "/finance/my-charges?unit="); n != 5 {
+		t.Errorf("page 2 rows = %d, want 5", n)
+	}
+	if !strings.Contains(body, "U21") || !strings.Contains(body, "U25") || strings.Contains(body, "U20") {
+		t.Errorf("page 2 must hold units 21-25 only")
+	}
+	if strings.Contains(body, ">Next<") {
+		t.Errorf("last page must not link to a next page")
 	}
 }

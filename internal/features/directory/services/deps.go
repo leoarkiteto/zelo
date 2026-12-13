@@ -14,10 +14,6 @@ type ListingStore interface {
 	UpdateListing(ctx context.Context, l domain.ServiceProviderListing) error
 	DeleteListing(ctx context.Context, id, condominiumID string) error
 	GetListingByID(ctx context.Context, id string) (domain.ServiceProviderListing, error)
-	ListListings(
-		ctx context.Context,
-		condominiumID, query, categoryID string,
-	) ([]domain.ServiceProviderListing, error)
 	ListListingsPage(
 		ctx context.Context,
 		condominiumID, query, categoryID string,

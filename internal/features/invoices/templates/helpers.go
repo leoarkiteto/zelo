@@ -8,9 +8,7 @@ import (
 
 	"github.com/leoarkiteto/zelo/internal/features/invoices/domain"
 	"github.com/leoarkiteto/zelo/internal/shared/i18n"
-	"github.com/leoarkiteto/zelo/internal/shared/pagination"
 	atoms "github.com/leoarkiteto/zelo/internal/shared/templates/atoms"
-	molecules "github.com/leoarkiteto/zelo/internal/shared/templates/molecules"
 )
 
 // Option is one <option> of a select.
@@ -185,23 +183,6 @@ func statusVariant(s domain.PaymentStatus) atoms.BadgeVariant {
 	default:
 		return atoms.BadgeVariantNeutral
 	}
-}
-
-// supplierPagination builds the pagination props of the suppliers page,
-// keeping the q search.
-func supplierPagination(d SupplierListData) molecules.PaginationProps {
-	v := url.Values{}
-	if d.Query != "" {
-		v.Set("q", d.Query)
-	}
-	return molecules.PaginationFrom(d.Locale, d.Page, "/suppliers", v, "page")
-}
-
-// listPagination builds the shared pagination props of the invoice list,
-// keeping the active filters from the request query.
-func listPagination(d ListPageData) molecules.PaginationProps {
-	p := pagination.New(d.Page, d.RowCount)
-	return molecules.PaginationFrom(d.Locale, p, "/invoices", d.Query, "page")
 }
 
 func invoiceHref(id string) string { return "/invoices/" + id }

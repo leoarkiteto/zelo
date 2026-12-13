@@ -172,6 +172,9 @@ func (r *SupplierStore) SearchSuppliersPage(ctx context.Context, condoID, q stri
 		return nil, pagination.Page{}, fmt.Errorf("count suppliers: %w", err)
 	}
 	p := pagination.New(requested, total)
+	if total == 0 {
+		return nil, p, nil
+	}
 	pageArgs := append(append([]any{}, args...), p.Size, p.Offset())
 	limit := "$" + strconv.Itoa(len(args)+1)
 	offset := "$" + strconv.Itoa(len(args)+2)

@@ -143,24 +143,6 @@ func (s *TicketService) CloseTicket(
 		map[string]any{"ticket_id": ticketID, "condominium_id": condominiumID})
 }
 
-// ListMine returns the current user's own tickets, newest first (FR-009).
-func (s *TicketService) ListMine(
-	ctx context.Context,
-	userID, condominiumID string,
-) ([]domain.Ticket, error) {
-	return s.Tickets.ListMine(ctx, condominiumID, userID)
-}
-
-// ListInbox returns a condominium's tickets, optionally filtered by status
-// (FR-005).
-func (s *TicketService) ListInbox(
-	ctx context.Context,
-	condominiumID string,
-	status domain.TicketStatus,
-) ([]domain.Ticket, error) {
-	return s.Tickets.ListInbox(ctx, condominiumID, status)
-}
-
 // ListMinePage returns one page of the current user's own tickets.
 func (s *TicketService) ListMinePage(
 	ctx context.Context,

@@ -42,8 +42,7 @@ func (s *TicketStore) GetByID(ctx context.Context, id string) (domain.Ticket, er
 	var unitID, closedBy sql.NullString
 	var closedAt sql.NullTime
 	err := s.db.QueryRowContext(ctx, `
-		SELECT id, condominium_id, author_id, unit_id, title, category, description,
-			status, closed_at, closed_by, created_at, updated_at
+		SELECT `+ticketColumns+`
 		FROM tickets WHERE id = $1`, id).Scan(
 		&t.ID, &t.CondominiumID, &t.AuthorID, &unitID, &t.Title, &t.Category,
 		&t.Description, &t.Status, &closedAt, &closedBy, &t.CreatedAt, &t.UpdatedAt)
@@ -61,67 +60,29 @@ func (s *TicketStore) GetByID(ctx context.Context, id string) (domain.Ticket, er
 	return t, nil
 }
 
-// ListMine returns a user's own tickets, newest first (FR-009).
-func (s *TicketStore) ListMine(ctx context.Context, condominiumID, authorID string) ([]domain.Ticket, error) {
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, condominium_id, author_id, unit_id, title, category, description,
-			status, closed_at, closed_by, created_at, updated_at
-		FROM tickets
-		WHERE condominium_id = $1 AND author_id = $2
-		ORDER BY created_at DESC`, condominiumID, authorID)
-	if err != nil {
-		return nil, fmt.Errorf("list my tickets: %w", err)
-	}
-	defer rows.Close()
-	return scanTickets(rows)
-}
+// ticketColumns is the SELECT column list shared by every ticket list query;
+// its order must match scanTickets.
+const ticketColumns = `id, condominium_id, author_id, unit_id, title, category, description,
+	status, closed_at, closed_by, created_at, updated_at`
 
-// ListInbox returns a condominium's tickets, optionally filtered by status.
-// Open tickets are handled oldest first (FIFO); closed and unfiltered lists
-// show newest first.
-func (s *TicketStore) ListInbox(ctx context.Context, condominiumID string, status domain.TicketStatus) ([]domain.Ticket, error) {
-	order := "created_at DESC"
-	if status == domain.StatusOpen {
-		order = "created_at ASC"
-	}
-	query := `
-		SELECT id, condominium_id, author_id, unit_id, title, category, description,
-			status, closed_at, closed_by, created_at, updated_at
-		FROM tickets WHERE condominium_id = $1`
-	args := []any{condominiumID}
-	if status != "" && status.Valid() {
-		query += fmt.Sprintf(" AND status = $%d", len(args)+1)
-		args = append(args, status)
-	}
-	query += " ORDER BY " + order
-
-	rows, err := s.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("list inbox: %w", err)
-	}
-	defer rows.Close()
-	return scanTickets(rows)
-}
-
-// ListMinePage returns one page of a user's own tickets, newest first, with
-// the pagination metadata clamped against the total row count.
-func (s *TicketStore) ListMinePage(ctx context.Context, condominiumID, authorID string, requested int) ([]domain.Ticket, pagination.Page, error) {
-	const where = "condominium_id = $1 AND author_id = $2"
+// listTicketsPage counts the rows matching where, clamps the requested page
+// against that total and fetches the page. The row query is skipped when the
+// total is 0. where/order are trusted constants built by the callers; args
+// are the bind values for where ($1..$n).
+func (s *TicketStore) listTicketsPage(ctx context.Context, where, order string, args []any, requested int) ([]domain.Ticket, pagination.Page, error) {
 	var total int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM tickets WHERE `+where,
-		condominiumID, authorID).Scan(&total); err != nil {
-		return nil, pagination.Page{}, fmt.Errorf("count my tickets: %w", err)
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM tickets WHERE "+where, args...).Scan(&total); err != nil {
+		return nil, pagination.Page{}, fmt.Errorf("count tickets: %w", err)
 	}
 	p := pagination.New(requested, total)
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, condominium_id, author_id, unit_id, title, category, description,
-			status, closed_at, closed_by, created_at, updated_at
-		FROM tickets
-		WHERE `+where+`
-		ORDER BY created_at DESC, id
-		LIMIT $3 OFFSET $4`, condominiumID, authorID, p.Size, p.Offset())
+	if total == 0 {
+		return nil, p, nil
+	}
+	query := "SELECT " + ticketColumns + " FROM tickets WHERE " + where + " ORDER BY " + order +
+		fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
+	rows, err := s.db.QueryContext(ctx, query, append(args, p.Size, p.Offset())...)
 	if err != nil {
-		return nil, pagination.Page{}, fmt.Errorf("list my tickets: %w", err)
+		return nil, pagination.Page{}, fmt.Errorf("list tickets: %w", err)
 	}
 	defer rows.Close()
 	out, err := scanTickets(rows)
@@ -131,8 +92,16 @@ func (s *TicketStore) ListMinePage(ctx context.Context, condominiumID, authorID 
 	return out, p, nil
 }
 
+// ListMinePage returns one page of a user's own tickets, newest first (FR-009),
+// with the pagination metadata clamped against the total row count.
+func (s *TicketStore) ListMinePage(ctx context.Context, condominiumID, authorID string, requested int) ([]domain.Ticket, pagination.Page, error) {
+	return s.listTicketsPage(ctx, "condominium_id = $1 AND author_id = $2", "created_at DESC, id",
+		[]any{condominiumID, authorID}, requested)
+}
+
 // ListInboxPage returns one page of a condominium's tickets, optionally
-// filtered by status, with the same ordering as ListInbox plus an id tiebreaker.
+// filtered by status. Open tickets are handled oldest first (FIFO); closed and
+// unfiltered lists show newest first.
 func (s *TicketStore) ListInboxPage(ctx context.Context, condominiumID string, status domain.TicketStatus, requested int) ([]domain.Ticket, pagination.Page, error) {
 	order := "created_at DESC, id"
 	if status == domain.StatusOpen {
@@ -144,27 +113,7 @@ func (s *TicketStore) ListInboxPage(ctx context.Context, condominiumID string, s
 		where += " AND status = $2"
 		args = append(args, status)
 	}
-	var total int
-	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM tickets WHERE "+where, args...).Scan(&total); err != nil {
-		return nil, pagination.Page{}, fmt.Errorf("count inbox: %w", err)
-	}
-	p := pagination.New(requested, total)
-	query := `
-		SELECT id, condominium_id, author_id, unit_id, title, category, description,
-			status, closed_at, closed_by, created_at, updated_at
-		FROM tickets WHERE ` + where + " ORDER BY " + order +
-		fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)
-	args = append(args, p.Size, p.Offset())
-	rows, err := s.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, pagination.Page{}, fmt.Errorf("list inbox: %w", err)
-	}
-	defer rows.Close()
-	out, err := scanTickets(rows)
-	if err != nil {
-		return nil, pagination.Page{}, err
-	}
-	return out, p, nil
+	return s.listTicketsPage(ctx, where, order, args, requested)
 }
 
 // AddReply appends a reply to an open ticket. Closed or missing tickets yield

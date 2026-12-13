@@ -61,18 +61,10 @@ func (f *fakeAccountStore) SetStatus(_ context.Context, id, condominiumID string
 	return nil
 }
 
-func (f *fakeAccountStore) List(_ context.Context, _ string, _ AccountFilter) ([]domain.FinancialAccount, error) {
-	var out []domain.FinancialAccount
+func (f *fakeAccountStore) ListPage(_ context.Context, _ string, _ AccountFilter, requested int) ([]domain.FinancialAccount, pagination.Page, error) {
+	var all []domain.FinancialAccount
 	for _, a := range f.accounts {
-		out = append(out, a)
-	}
-	return out, nil
-}
-
-func (f *fakeAccountStore) ListPage(ctx context.Context, condo string, filter AccountFilter, requested int) ([]domain.FinancialAccount, pagination.Page, error) {
-	all, err := f.List(ctx, condo, filter)
-	if err != nil {
-		return nil, pagination.Page{}, err
+		all = append(all, a)
 	}
 	sort.Slice(all, func(i, j int) bool { return all[i].ID < all[j].ID })
 	rows, page := pagination.Slice(all, requested)
@@ -357,14 +349,14 @@ func TestListAccountsPageWithFlagsAnnotatesOnlyThePage(t *testing.T) {
 	}
 }
 
-func TestListAccountsWithFlagsUsesOneBatchLookup(t *testing.T) {
+func TestListAccountsPageWithFlagsUsesOneBatchLookup(t *testing.T) {
 	acc := newFakeAccountStore()
 	seedReceivable(acc, "q1")
 	seedReceivable(acc, "free")
 	svc := newService(acc, &fakeUnitStore{}, &fakeAudit{})
 	links := &fakeQuotaLinks{ids: map[string]bool{"q1": true}}
 	svc.QuotaLinks = links
-	rows, err := svc.ListAccountsWithFlags(context.Background(), "c1", AccountFilter{})
+	rows, _, err := svc.ListAccountsPageWithFlags(context.Background(), "c1", AccountFilter{}, 1)
 	if err != nil || len(rows) != 2 || links.calls != 1 {
 		t.Fatalf("rows=%d calls=%d err=%v", len(rows), links.calls, err)
 	}
@@ -378,7 +370,7 @@ func TestListAccountsWithFlagsUsesOneBatchLookup(t *testing.T) {
 	}
 	// nil QuotaLinks: no flags, no lookup.
 	svc.QuotaLinks = nil
-	rows, err = svc.ListAccountsWithFlags(context.Background(), "c1", AccountFilter{})
+	rows, _, err = svc.ListAccountsPageWithFlags(context.Background(), "c1", AccountFilter{}, 1)
 	if err != nil || len(rows) != 2 || rows[0].IsQuota || rows[1].IsQuota {
 		t.Fatalf("nil links rows=%+v err=%v", rows, err)
 	}

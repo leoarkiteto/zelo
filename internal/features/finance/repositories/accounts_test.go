@@ -127,32 +127,38 @@ func TestAccountStoreListFiltersOverdue(t *testing.T) {
 	}
 
 	// overdue filter expands to pending + past due (FR-009).
-	overdue, err := store.List(ctx, condoID, services.AccountFilter{Status: domain.StatusOverdue})
+	overdue, _, err := store.ListPage(ctx, condoID, services.AccountFilter{Status: domain.StatusOverdue}, 1)
 	if err != nil {
-		t.Fatalf("List(overdue) = %v", err)
+		t.Fatalf("ListPage(overdue) = %v", err)
 	}
 	if len(overdue) != 1 || overdue[0].Title != "Conta vencida" {
 		t.Fatalf("overdue list = %+v, want only the past-due account", overdue)
 	}
 
 	// type + category filter.
-	rec, err := store.List(ctx, condoID, services.AccountFilter{
+	rec, _, err := store.ListPage(ctx, condoID, services.AccountFilter{
 		Type: domain.AccountTypeReceivable, Category: domain.CategoryCondoFee,
-	})
+	}, 1)
 	if err != nil {
-		t.Fatalf("List(receivable) = %v", err)
+		t.Fatalf("ListPage(receivable) = %v", err)
 	}
 	if len(rec) != 1 || rec[0].Title != "Cota agosto" {
 		t.Fatalf("receivable list = %+v", rec)
 	}
 
 	// keyword search.
-	search, err := store.List(ctx, condoID, services.AccountFilter{Query: "vencida"})
+	search, _, err := store.ListPage(ctx, condoID, services.AccountFilter{Query: "vencida"}, 1)
 	if err != nil {
-		t.Fatalf("List(q) = %v", err)
+		t.Fatalf("ListPage(q) = %v", err)
 	}
 	if len(search) != 1 {
 		t.Fatalf("search results = %d, want 1", len(search))
+	}
+
+	// zero total: empty page, no row query.
+	none, page, err := store.ListPage(ctx, condoID, services.AccountFilter{Query: "nada-assim"}, 3)
+	if err != nil || len(none) != 0 || page.Total != 0 || page.Number != 1 {
+		t.Fatalf("empty ListPage = %v %+v %v", none, page, err)
 	}
 }
 

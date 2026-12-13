@@ -52,12 +52,21 @@ type CategoryService interface {
 	) error
 }
 
+// CategoryReader lists a condominium's categories.
+type CategoryReader interface {
+	ListActiveCategories(
+		ctx context.Context,
+		condominiumID string,
+	) ([]domain.ServiceCategory, error)
+	ListCategories(ctx context.Context, condominiumID string) ([]domain.ServiceCategory, error)
+}
+
 // Deps are the collaborators used by directory handlers.
 type Deps struct {
 	Roles               middleware.RoleChecker
 	Audit               middleware.AuditRecorder
 	Listings            *repositories.ListingStore
-	Categories          *repositories.CategoryStore
+	Categories          CategoryReader
 	DirectoryListings   ListingService
 	DirectoryCategories CategoryService
 }

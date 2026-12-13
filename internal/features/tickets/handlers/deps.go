@@ -22,8 +22,6 @@ type Tickets interface {
 	CreateTicket(ctx context.Context, actorID, condominiumID string, in services.TicketInput) (domain.Ticket, error)
 	ReplyToTicket(ctx context.Context, actorID, ticketID, condominiumID, content string) error
 	CloseTicket(ctx context.Context, actorID, ticketID, condominiumID string) error
-	ListMine(ctx context.Context, userID, condominiumID string) ([]domain.Ticket, error)
-	ListInbox(ctx context.Context, condominiumID string, status domain.TicketStatus) ([]domain.Ticket, error)
 	ListMinePage(ctx context.Context, userID, condominiumID string, requested int) ([]domain.Ticket, pagination.Page, error)
 	ListInboxPage(ctx context.Context, condominiumID string, status domain.TicketStatus, requested int) ([]domain.Ticket, pagination.Page, error)
 	GetTicket(ctx context.Context, ticketID string) (domain.Ticket, error)

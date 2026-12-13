@@ -123,12 +123,10 @@ func (r *InvoiceStore) List(
 	res.Totals.DebtCents = domain.DebtCents(res.Totals.PayableCents, res.Totals.PaidCents)
 
 	// Clamp a page past the last one to the last page (FR-4).
-	pg := pagination.New(f.Page, res.RowCount)
-	if f.PageSize == pagination.PageSize {
-		res.Page = pg.Number
-	} else {
-		last := max((res.RowCount+f.PageSize-1)/f.PageSize, 1)
-		res.Page = min(f.Page, last)
+	pg := pagination.NewSized(f.Page, res.RowCount, f.PageSize)
+	res.Page = pg.Number
+	if res.RowCount == 0 {
+		return res, nil
 	}
 	pageArgs := append(append([]any{}, args...), f.PageSize, (res.Page-1)*f.PageSize)
 	limit := "$" + strconv.Itoa(len(args)+1)

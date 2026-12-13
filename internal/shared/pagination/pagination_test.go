@@ -8,7 +8,10 @@ import (
 func TestParse(t *testing.T) {
 	cases := map[string]int{
 		"": 1, "abc": 1, "0": 1, "-3": 1, "1": 1, "7": 7, "2.5": 1, "+": 1, "-": 1,
-		"99999999999999999999999": 1 << 40,
+		"+3": 3,
+		// Overflowing input makes strconv.Atoi return a range error, which
+		// resolves to page 1 (not a huge page clamped later).
+		"99999999999999999999": 1, "99999999999999999999999": 1,
 	}
 	for in, want := range cases {
 		if got := Parse(in); got != want {
@@ -33,6 +36,26 @@ func TestNew(t *testing.T) {
 	}
 	if New(1, -5).Total != 0 {
 		t.Error("negative total should be 0")
+	}
+}
+
+func TestNewSized(t *testing.T) {
+	cases := []struct {
+		req, total, size, num, pages, wantSize int
+	}{
+		{1, 0, 10, 1, 1, 10}, {2, 25, 10, 2, 3, 10}, {9, 25, 10, 3, 3, 10},
+		{0, 25, 10, 1, 3, 10}, {2, 45, 0, 2, 3, PageSize}, {1, 45, -4, 1, 3, PageSize},
+		{1, -5, 10, 1, 1, 10},
+	}
+	for _, c := range cases {
+		p := NewSized(c.req, c.total, c.size)
+		if p.Number != c.num || p.TotalPages != c.pages || p.Size != c.wantSize {
+			t.Errorf("NewSized(%d,%d,%d)=%+v want num %d pages %d size %d",
+				c.req, c.total, c.size, p, c.num, c.pages, c.wantSize)
+		}
+	}
+	if New(3, 100) != NewSized(3, 100, PageSize) {
+		t.Error("New should equal NewSized with PageSize")
 	}
 }
 
@@ -93,5 +116,11 @@ func TestURL(t *testing.T) {
 	}
 	if got := URL("/x", nil, "p", 1); got != "/x?p=1" {
 		t.Errorf("nil q: %q", got)
+	}
+	if got := URL("/x", nil, "p", 0); got != "/x?p=0" {
+		t.Errorf("zero: %q", got)
+	}
+	if got := URL("/x", nil, "p", -7); got != "/x?p=-7" {
+		t.Errorf("negative: %q", got)
 	}
 }

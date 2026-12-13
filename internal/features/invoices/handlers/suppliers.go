@@ -3,12 +3,14 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/leoarkiteto/zelo/internal/features/invoices/domain"
 	"github.com/leoarkiteto/zelo/internal/features/invoices/templates"
 	"github.com/leoarkiteto/zelo/internal/shared/httpx"
 	"github.com/leoarkiteto/zelo/internal/shared/pagination"
+	"github.com/leoarkiteto/zelo/internal/shared/templates/molecules"
 )
 
 const suppliersPath = "/suppliers"
@@ -44,14 +46,18 @@ func (h *Handler) suppliersGET(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, "shell", err, "invoices.error.load_failed")
 		return
 	}
+	sq := url.Values{}
+	if q != "" {
+		sq.Set("q", q)
+	}
 	httpx.Render(w, r, templates.SupplierListPage(templates.SupplierListData{
-		Shell:     sh,
-		Locale:    locale(r),
-		CSRF:      httpx.CurrentSession(r).CSRFToken,
-		Query:     q,
-		Suppliers: list,
-		Page:      page,
-		Flash:     flashText(r, "suppliers.flash.", "created", "updated"),
+		Shell:      sh,
+		Locale:     locale(r),
+		CSRF:       httpx.CurrentSession(r).CSRFToken,
+		Query:      q,
+		Suppliers:  list,
+		Pagination: molecules.PaginationFrom(locale(r), page, suppliersPath, sq, "page"),
+		Flash:      flashText(r, "suppliers.flash.", "created", "updated"),
 	}))
 }
 

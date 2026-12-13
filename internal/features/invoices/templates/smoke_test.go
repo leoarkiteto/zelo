@@ -3,6 +3,7 @@ package templates
 import (
 	"bytes"
 	"context"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,8 @@ import (
 	"github.com/leoarkiteto/zelo/internal/features/invoices/domain"
 	"github.com/leoarkiteto/zelo/internal/shared/i18n"
 	"github.com/leoarkiteto/zelo/internal/shared/money"
+	"github.com/leoarkiteto/zelo/internal/shared/pagination"
+	molecules "github.com/leoarkiteto/zelo/internal/shared/templates/molecules"
 	organisms "github.com/leoarkiteto/zelo/internal/shared/templates/organisms"
 	"github.com/leoarkiteto/zelo/internal/shared/templates/testutil"
 )
@@ -79,6 +82,8 @@ func listFixture() ListPageData {
 		},
 		Shell: shellFixture(), Locale: ptBR, CSRF: "tok",
 		Filter: domain.ListFilter{SupplierName: "Eletro"},
+		Pagination: molecules.PaginationFrom(ptBR, pagination.NewSized(2, 60, 20), "/invoices",
+			url.Values{"supplier": {"Eletro"}}, "page"),
 	}
 }
 
