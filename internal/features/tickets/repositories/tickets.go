@@ -76,7 +76,7 @@ func (s *TicketStore) listTicketsPage(ctx context.Context, where, order string, 
 	}
 	p := pagination.New(requested, total)
 	if total == 0 {
-		return []domain.Ticket{}, p, nil
+		return nil, p, nil
 	}
 	query := "SELECT " + ticketColumns + " FROM tickets WHERE " + where + " ORDER BY " + order +
 		fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(args)+1, len(args)+2)

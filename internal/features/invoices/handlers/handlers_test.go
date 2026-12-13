@@ -49,6 +49,10 @@ type fakeInvoices struct {
 	register  bool
 	attPath   string
 	att       domain.Attachment
+	// listRes, when set, is what List returns; listFilter records the filter
+	// List was called with.
+	listRes    *domain.ListResult
+	listFilter domain.ListFilter
 }
 
 func (f *fakeInvoices) SaveDraft(_ context.Context, _, _ string, inv domain.Invoice) (services.SaveResult, error) {
@@ -94,7 +98,11 @@ func (f *fakeInvoices) Get(_ context.Context, condo, id string) (domain.Invoice,
 	return inv, nil
 }
 
-func (f *fakeInvoices) List(context.Context, string, domain.ListFilter) (domain.ListResult, error) {
+func (f *fakeInvoices) List(_ context.Context, _ string, filter domain.ListFilter) (domain.ListResult, error) {
+	f.listFilter = filter
+	if f.listRes != nil {
+		return *f.listRes, nil
+	}
 	return domain.ListResult{Page: 1, PageSize: 25}, nil
 }
 
@@ -302,6 +310,39 @@ func TestSyndicSeesOwnInvoice(t *testing.T) {
 	rec := do(newHarness().syndic(), "GET", "/invoices/i1", nil, false)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "FT 1") {
 		t.Fatalf("view = %d, want 200 with the number", rec.Code)
+	}
+}
+
+// --- list ---
+
+// The list handler builds the pagination links; the active filters must
+// survive in the Next href alongside page=2.
+func TestListPaginationKeepsFiltersInNextHref(t *testing.T) {
+	h := newHarness()
+	h.inv.listRes = &domain.ListResult{Page: 1, PageSize: pagination.PageSize, RowCount: 45}
+	rec := do(h.syndic(), "GET", "/invoices?supplier=Eletro&status=pago", nil, false)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list = %d, want 200", rec.Code)
+	}
+	if h.inv.listFilter.SupplierName != "Eletro" || h.inv.listFilter.Status != "pago" {
+		t.Fatalf("filter = %+v, want supplier Eletro and status pago", h.inv.listFilter)
+	}
+	body := rec.Body.String()
+	var next url.Values
+	for _, part := range strings.Split(body, `href="`)[1:] {
+		href := strings.ReplaceAll(part[:strings.IndexByte(part, '"')], "&amp;", "&")
+		u, err := url.Parse(href)
+		if err != nil || u.Path != "/invoices" || u.Query().Get("page") != "2" {
+			continue
+		}
+		next = u.Query()
+		break
+	}
+	if next == nil {
+		t.Fatalf("no /invoices?…page=2 link in body")
+	}
+	if next.Get("supplier") != "Eletro" || next.Get("status") != "pago" {
+		t.Errorf("Next href query = %v, want supplier=Eletro and status=pago kept", next)
 	}
 }
 

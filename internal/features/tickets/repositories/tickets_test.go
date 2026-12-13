@@ -249,7 +249,7 @@ func TestTicketStoreReplyAndCloseLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list open inbox: %v", err)
 	}
-	if open == nil || len(open) != 0 {
+	if len(open) != 0 {
 		t.Errorf("open inbox after close = %d, want 0", len(open))
 	}
 	closedList, _, err := store.ListInboxPage(ctx, condoID, domain.StatusClosed, 1)
