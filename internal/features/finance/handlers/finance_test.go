@@ -640,8 +640,8 @@ func TestFinancePagination(t *testing.T) {
 	if code != http.StatusOK || strings.Count(body1, "/settle") != 20 {
 		t.Fatalf("page 1: code=%d settle links=%d, want 200 and 20", code, strings.Count(body1, "/settle"))
 	}
-	if !strings.Contains(body1, "Page 1 of 3") {
-		t.Errorf("page 1 nav missing 'Page 1 of 3'")
+	if !strings.Contains(body1, `aria-label="Pagination, Page 1 of 3"`) {
+		t.Errorf("page 1 nav missing aria-label 'Pagination, Page 1 of 3'")
 	}
 	code, body3 := get("/finance?page=3")
 	if code != http.StatusOK || strings.Count(body3, "/settle") != 5 {
@@ -666,20 +666,25 @@ func TestFinancePagination(t *testing.T) {
 	if fin.lastFilter.Query != "agua" || fin.lastPage != 1 {
 		t.Fatalf("filter/page not parsed: %+v page=%d", fin.lastFilter, fin.lastPage)
 	}
-	if !strings.Contains(body, "page=2") {
+	nextEnd := strings.Index(body, `" data-pagination="next"`)
+	if nextEnd < 0 {
 		t.Fatalf("next link missing")
+	}
+	nextStart := strings.LastIndex(body[:nextEnd], `href="`)
+	nextHref := ""
+	if nextStart >= 0 {
+		nextHref = body[nextStart:nextEnd]
+	}
+	if !strings.Contains(nextHref, "page=2") {
+		t.Fatalf("next edge link = %q, want page=2", nextHref)
 	}
 	for _, want := range []string{"type=payable", "status=pending", "q=agua"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("pagination links lack %q", want)
 		}
 	}
-	if i := strings.Index(body, "page=2"); i >= 0 {
-		start := strings.LastIndex(body[:i], `href="`)
-		end := i + strings.Index(body[i:], `"`)
-		if start >= 0 && strings.Contains(body[start:end], "flash") {
-			t.Errorf("next link keeps flash: %s", body[start:end])
-		}
+	if strings.Contains(nextHref, "flash") {
+		t.Errorf("next link keeps flash: %s", nextHref)
 	}
 }
 

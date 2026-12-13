@@ -12,7 +12,9 @@ import (
 )
 
 // End-to-end pagination tests: every list is 20 rows per page, the nav shows
-// "Page N of M" with Previous/Next links that keep the active filters.
+// "Page N of M" (in the nav aria-label) with Back/Next links, found by
+// data-pagination, that keep the active filters. Edges without a target render
+// as aria-disabled spans.
 
 const pgSize = 20
 
@@ -22,8 +24,27 @@ var (
 	pgCardRe        = regexp.MustCompile(`<p class="text-2xl font-bold text-ink-900">([^<]*)</p>`)
 )
 
-// pgPageOf is the nav indicator text.
-func pgPageOf(n, total int) string { return fmt.Sprintf(en("pagination.page_of"), n, total) }
+// pgPageOf is the nav position indicator: the "Pagination, Page N of M"
+// aria-label attribute of the nav.
+func pgPageOf(n, total int) string {
+	return `aria-label="` + en("pagination.label") + ", " + fmt.Sprintf(en("pagination.page_of"), n, total) + `"`
+}
+
+// pgNavMarker is present in a body only when a pagination nav is rendered.
+func pgNavMarker() string { return `aria-label="` + en("pagination.label") + `, ` }
+
+// pgEnabled is the marker of an enabled edge link (kind: first, prev, next, last).
+func pgEnabled(kind string) string { return `data-pagination="` + kind + `"` }
+
+// pgDisabled is the markup of a disabled edge control: a non-link span with
+// aria-disabled and the edge label.
+func pgDisabled(kind string) string {
+	key := map[string]string{"first": "first", "prev": "previous", "next": "next", "last": "last"}[kind]
+	return `<span class="page-link-disabled" role="link" aria-disabled="true" aria-label="` + en("pagination."+key) + `">`
+}
+
+// pgCurrent is the marker of the current page number.
+const pgCurrent = `aria-current="page"`
 
 // pgBodyRows counts the rows of the first table body found in body.
 func pgBodyRows(t *testing.T, body string) int {
@@ -50,29 +71,30 @@ func pgTicketTitles(body string) []string {
 	return out
 }
 
-// pgLink returns the parsed target of the nav link with the given label
-// ("Next"/"Previous") found in body, or nil when there is none. The href is
-// HTML-unescaped (&amp; -> &) first.
-func pgLink(t *testing.T, body, label string) *url.URL {
+// pgLink returns the parsed target of the nav edge link with the given
+// data-pagination kind ("first", "prev", "next", "last") found in body, or nil
+// when there is none (a disabled edge has no link). The href is HTML-unescaped
+// (&amp; -> &) first.
+func pgLink(t *testing.T, body, kind string) *url.URL {
 	t.Helper()
-	re := regexp.MustCompile(`<a class="btn btn-secondary btn-sm" href="([^"]*)">` + regexp.QuoteMeta(label) + `</a>`)
+	re := regexp.MustCompile(`<a class="page-link" href="([^"]*)" data-pagination="` + regexp.QuoteMeta(kind) + `"`)
 	m := re.FindStringSubmatch(body)
 	if m == nil {
 		return nil
 	}
 	u, err := url.Parse(html.UnescapeString(m[1]))
 	if err != nil {
-		t.Fatalf("parse %s href %q: %v", label, m[1], err)
+		t.Fatalf("parse %s href %q: %v", kind, m[1], err)
 	}
 	return u
 }
 
-// pgNext is pgLink for the "Next" link and fails when it is missing.
+// pgNext is pgLink for the "next" link and fails when it is missing.
 func pgNext(t *testing.T, what, body string) *url.URL {
 	t.Helper()
-	u := pgLink(t, body, en("pagination.next"))
+	u := pgLink(t, body, "next")
 	if u == nil {
-		t.Fatalf("%s: no %q link", what, en("pagination.next"))
+		t.Fatalf("%s: no %q link", what, pgEnabled("next"))
 	}
 	return u
 }
@@ -160,21 +182,21 @@ func TestPaginationFinanceList(t *testing.T) {
 	if n := pgBodyRows(t, p1); n != pgSize {
 		t.Errorf("page 1 rows = %d, want %d", n, pgSize)
 	}
-	mustContain(t, "page 1", p1, pgPageOf(1, 3), en("pagination.next"))
-	mustNotContain(t, "page 1", p1, ">"+en("pagination.previous")+"<")
+	mustContain(t, "page 1", p1, pgPageOf(1, 3), pgEnabled("next"), pgDisabled("prev"), pgCurrent)
+	mustNotContain(t, "page 1", p1, pgEnabled("prev"))
 
 	p2 := e.pgGet(t, e.syndic, "/finance?page=2")
 	if n := pgBodyRows(t, p2); n != pgSize {
 		t.Errorf("page 2 rows = %d, want %d", n, pgSize)
 	}
-	mustContain(t, "page 2", p2, pgPageOf(2, 3), en("pagination.previous"), en("pagination.next"))
+	mustContain(t, "page 2", p2, pgPageOf(2, 3), pgEnabled("prev"), pgEnabled("next"))
 
 	p3 := e.pgGet(t, e.syndic, "/finance?page=3")
 	if n := pgBodyRows(t, p3); n != 5 {
 		t.Errorf("page 3 rows = %d, want 5", n)
 	}
-	mustContain(t, "page 3", p3, pgPageOf(3, 3), en("pagination.previous"))
-	mustNotContain(t, "page 3", p3, ">"+en("pagination.next")+"<")
+	mustContain(t, "page 3", p3, pgPageOf(3, 3), pgEnabled("prev"), pgDisabled("next"))
+	mustNotContain(t, "page 3", p3, pgEnabled("next"))
 
 	all := append(append(pgTitles(p1), pgTitles(p2)...), pgTitles(p3)...)
 	pgDistinct(t, "finance pages", all, 45)
@@ -228,7 +250,7 @@ func TestPaginationFinanceFiltersAndSummary(t *testing.T) {
 	// Following the link moves on with the filter intact and links back.
 	p2 := e.pgGet(t, e.syndic, next.RequestURI())
 	mustContain(t, "filtered page 2", p2, pgPageOf(2, 3))
-	prev := pgLink(t, p2, en("pagination.previous"))
+	prev := pgLink(t, p2, "prev")
 	if prev == nil {
 		t.Fatal("filtered page 2: no previous link")
 	}
@@ -308,7 +330,7 @@ func TestPaginationTickets(t *testing.T) {
 	if n := pgBodyRows(t, m3); n != 5 {
 		t.Errorf("mine page 3 rows = %d, want 5", n)
 	}
-	mustContain(t, "mine page 3", m3, pgPageOf(3, 3), en("pagination.previous"))
+	mustContain(t, "mine page 3", m3, pgPageOf(3, 3), pgEnabled("prev"), pgDisabled("next"))
 	mine := append(append(pgTicketTitles(m1), pgTicketTitles(m2)...), pgTicketTitles(m3)...)
 	pgDistinct(t, "mine pages", mine, 45)
 	for _, title := range mine {
@@ -444,7 +466,7 @@ func TestPaginationSuppliers(t *testing.T) {
 	pgExpectQuery(t, "next link", pgNext(t, "filtered page 1", f1), "/suppliers",
 		url.Values{"q": {"supplier"}, "page": {"2"}})
 	f3 := e.pgGet(t, e.syndic, "/suppliers?q=supplier&page=3")
-	prev := pgLink(t, f3, en("pagination.previous"))
+	prev := pgLink(t, f3, "prev")
 	if prev == nil {
 		t.Fatal("filtered page 3: no previous link")
 	}
@@ -455,7 +477,7 @@ func TestPaginationSuppliers(t *testing.T) {
 	if n := pgBodyRows(t, one); n != 1 {
 		t.Errorf("q=Supplier 007 rows = %d, want 1", n)
 	}
-	mustNotContain(t, "single page", one, `aria-label="`+en("pagination.label")+`"`)
+	mustNotContain(t, "single page", one, pgNavMarker())
 
 	// AC-12: the autocomplete is not paged and keeps its limit (10 in
 	// supplierSearchGET) even though 60 suppliers match.
@@ -466,7 +488,7 @@ func TestPaginationSuppliers(t *testing.T) {
 	if n := strings.Count(r.body, "<li>"); n != 10 {
 		t.Errorf("autocomplete results = %d, want 10", n)
 	}
-	mustNotContain(t, "autocomplete", r.body, en("pagination.next"), "Page ")
+	mustNotContain(t, "autocomplete", r.body, pgEnabled("next"), pgNavMarker(), "Page ")
 }
 
 // AC-11 (FR-10) and AC-7 (FR-6): the invoice list shows 20 rows per page and
@@ -548,7 +570,7 @@ func TestPaginationUnitStatement(t *testing.T) {
 	// Every nav link carries the unit and its own page key.
 	pgExpectQuery(t, "pending next", pgNext(t, "pending", secOf(base, "quotas.statement.pending")),
 		"/finance/my-charges", url.Values{"unit": {unit}, "pending_page": {"3"}, "canceled_page": {"2"}})
-	prev := pgLink(t, secOf(base, "quotas.statement.canceled"), en("pagination.previous"))
+	prev := pgLink(t, secOf(base, "quotas.statement.canceled"), "prev")
 	if prev == nil {
 		t.Fatal("canceled: no previous link")
 	}

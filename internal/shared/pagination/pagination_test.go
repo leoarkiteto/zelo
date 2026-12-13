@@ -1,6 +1,7 @@
 package pagination
 
 import (
+	"math"
 	"net/url"
 	"testing"
 )
@@ -122,5 +123,55 @@ func TestURL(t *testing.T) {
 	}
 	if got := URL("/x", nil, "p", -7); got != "/x?p=-7" {
 		t.Errorf("negative: %q", got)
+	}
+}
+
+func TestWindow(t *testing.T) {
+	const e = -1 // ellipsis marker
+	cases := []struct {
+		name             string
+		cur, total, sibs int
+		want             []int
+	}{
+		{"near start", 2, 25, 2, []int{1, 2, 3, 4, e, 25}},
+		{"middle", 12, 25, 2, []int{1, e, 10, 11, 12, 13, 14, e, 25}},
+		{"near end", 24, 25, 2, []int{1, e, 22, 23, 24, 25}},
+		{"small no ellipsis", 3, 5, 2, []int{1, 2, 3, 4, 5}},
+		{"single page", 1, 1, 2, []int{1}},
+		{"single skipped page shown left", 5, 25, 2, []int{1, 2, 3, 4, 5, 6, 7, e, 25}},
+		{"single skipped page shown right", 21, 25, 2, []int{1, e, 19, 20, 21, 22, 23, 24, 25}},
+		{"two skipped pages get ellipsis", 6, 25, 2, []int{1, e, 4, 5, 6, 7, 8, e, 25}},
+		{"current too high clamps", 99, 25, 2, []int{1, e, 23, 24, 25}},
+		{"current too low clamps", -4, 25, 2, []int{1, 2, 3, e, 25}},
+		{"total below one", 3, 0, 2, []int{1}},
+		{"negative total", 1, -7, 2, []int{1}},
+		{"negative siblings is zero", 12, 25, -3, []int{1, e, 12, e, 25}},
+		{"zero siblings", 12, 25, 0, []int{1, e, 12, e, 25}},
+		{"huge siblings MaxInt/2+1", 1, 5, math.MaxInt/2 + 1, []int{1, 2, 3, 4, 5}},
+		{"huge siblings 1<<50", 1, 5, 1 << 50, []int{1, 2, 3, 4, 5}},
+	}
+	for _, c := range cases {
+		got := Window(c.cur, c.total, c.sibs)
+		var flat []int
+		for _, it := range got {
+			if it.Ellipsis {
+				if it.Number != 0 {
+					t.Errorf("%s: ellipsis has Number %d", c.name, it.Number)
+				}
+				flat = append(flat, e)
+			} else {
+				flat = append(flat, it.Number)
+			}
+		}
+		if len(flat) != len(c.want) {
+			t.Errorf("%s: got %v want %v", c.name, flat, c.want)
+			continue
+		}
+		for i := range flat {
+			if flat[i] != c.want[i] {
+				t.Errorf("%s: got %v want %v", c.name, flat, c.want)
+				break
+			}
+		}
 	}
 }

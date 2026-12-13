@@ -106,7 +106,7 @@ func TestCategoriesRenameErrorRerenderLinksToListPath(t *testing.T) {
 		t.Fatalf("rename POST = %d, want 400 re-render", rec.Code)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `href="`+categoriesPath+`?page=2"`) {
+	if !strings.Contains(body, `href="`+categoriesPath+`?page=2" data-pagination="next"`) {
 		t.Fatalf("Next link should be %q?page=2; body:\n%s", categoriesPath, body)
 	}
 	if strings.Contains(body, "/rename?page=") {

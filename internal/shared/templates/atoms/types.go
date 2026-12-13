@@ -86,15 +86,18 @@ const (
 	IconKindEye          IconKind = "eye"
 	IconKindEyeOff       IconKind = "eye-off"
 	IconKindMenu         IconKind = "menu"
+	IconKindFirstPage    IconKind = "first-page"
+	IconKindChevronRight IconKind = "chevron-right"
+	IconKindLastPage     IconKind = "last-page"
 )
 
 // IconProps carries everything Icon needs to render.
 type IconProps struct {
 	Kind       IconKind
-	Class      string  // size/color overrides; defaults to "h-5 w-5"
-	DataIcon   string  // optional data-icon attribute (password toggle hook)
-	Style      string  // optional inline style (e.g. initial "display:none" for toggled icons)
-	AriaHidden *bool   // whether to hide the icon from assistive tech; nil defaults to true
+	Class      string // size/color overrides; defaults to "h-5 w-5"
+	DataIcon   string // optional data-icon attribute (password toggle hook)
+	Style      string // optional inline style (e.g. initial "display:none" for toggled icons)
+	AriaHidden *bool  // whether to hide the icon from assistive tech; nil defaults to true
 }
 
 func iconClass(p IconProps) string {
@@ -134,6 +137,12 @@ func materialName(kind IconKind) string {
 		return "visibility_off"
 	case IconKindMenu:
 		return "menu"
+	case IconKindFirstPage:
+		return "first_page"
+	case IconKindChevronRight:
+		return "chevron_right"
+	case IconKindLastPage:
+		return "last_page"
 	default:
 		return "info"
 	}

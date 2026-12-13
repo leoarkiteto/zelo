@@ -44,6 +44,7 @@ Status colors use the Tailwind defaults: `green` (approved/used/success),
 | Class | Purpose |
 |---|---|
 | `.btn`, `.btn-primary`, `.btn-secondary`, `.btn-ghost`, `.btn-outline`, `.btn-danger`, `.btn-sm`, `.btn-block` | Buttons; primary = steel `#4090C0` |
+| `.page-link`, `.page-link-current`, `.page-link-disabled`, `.page-gap` | Pagination: enabled control or number, current page (`ink-950`, bold, `aria-current`), disabled edge (faded, non-link), ellipsis |
 | `.card`, `.card-pad` | White rounded cards with subtle border/shadow |
 | `.page-title`, `.page-subtitle`, `.page-head` | Page header block (title + optional action) |
 | `.label`, `.input`, `.select` | Form controls with steel focus ring |

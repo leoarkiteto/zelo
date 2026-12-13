@@ -330,7 +330,7 @@ func TestListShowsColumnsFiltersAndTotalsFooter(t *testing.T) {
 		"FT 2026/1", "501964843", "R$ 1.234,56", "Parcialmente pago", "Anulado",
 		`data-totals-footer`, "Totais das faturas filtradas", "excluem rascunhos",
 		`name="supplier" value="Eletro"`, `name="status"`, `name="issue_from"`, `name="due_to"`,
-		"Página 2 de 3", "Anterior", "Próxima",
+		`aria-label="Paginação, Página 2 de 3"`, `data-pagination="prev"`, `data-pagination="next"`, `aria-current="page"`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("list missing %q", want)

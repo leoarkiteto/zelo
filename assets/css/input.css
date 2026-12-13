@@ -78,6 +78,20 @@
     @apply w-full;
   }
 
+  /* ---------- Pagination ---------- */
+  .page-link {
+    @apply inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-md border border-chrome-200 bg-white px-2.5 text-sm text-ink-800 transition-colors hover:bg-chrome-100 focus-visible:border-steel-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-steel-200;
+  }
+  .page-link-current {
+    @apply inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-ink-950 bg-ink-950 px-2.5 text-sm font-bold text-white;
+  }
+  .page-link-disabled {
+    @apply inline-flex h-8 min-w-8 cursor-default items-center justify-center gap-1 rounded-md border border-chrome-200 bg-white px-2.5 text-sm text-ink-800 opacity-50;
+  }
+  .page-gap {
+    @apply inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-chrome-200 bg-white px-2.5 text-sm text-ink-800;
+  }
+
   /* ---------- Cards ---------- */
   .card {
     @apply rounded-lg border border-chrome-200 bg-white shadow-card;

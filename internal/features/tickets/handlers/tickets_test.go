@@ -271,7 +271,7 @@ func TestInboxGETPaginatesAndKeepsStatus(t *testing.T) {
 	if got := strings.Count(body, `href="/tickets/t1"`); got != 40 { // 20 rows, title + action links
 		t.Errorf("ticket links = %d, want 40 (20 rows)", got)
 	}
-	if !strings.Contains(body, "/tickets/inbox?page=1&amp;status=closed") || !strings.Contains(body, "/tickets/inbox?page=3&amp;status=closed") {
+	if !strings.Contains(body, `href="/tickets/inbox?page=1&amp;status=closed" data-pagination="prev"`) || !strings.Contains(body, `href="/tickets/inbox?page=3&amp;status=closed" data-pagination="next"`) {
 		t.Errorf("pagination links must keep status and drop flash: %s", body)
 	}
 	if strings.Contains(body, "flash=x") && strings.Contains(body, "page=3&amp;flash") {
@@ -300,7 +300,7 @@ func TestMineGETPaginates(t *testing.T) {
 	if got := strings.Count(body, `href="/tickets/t1"`); got != 20 {
 		t.Errorf("ticket links = %d, want 20", got)
 	}
-	if !strings.Contains(body, "/tickets?page=2") {
+	if !strings.Contains(body, `href="/tickets?page=2" data-pagination="next"`) {
 		t.Errorf("expected next page link: %s", body)
 	}
 }

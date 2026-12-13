@@ -330,7 +330,11 @@ func TestListPaginationKeepsFiltersInNextHref(t *testing.T) {
 	body := rec.Body.String()
 	var next url.Values
 	for _, part := range strings.Split(body, `href="`)[1:] {
-		href := strings.ReplaceAll(part[:strings.IndexByte(part, '"')], "&amp;", "&")
+		end := strings.IndexByte(part, '"')
+		if !strings.HasPrefix(part[end:], `" data-pagination="next"`) {
+			continue // number links also carry page hrefs; only Next counts here
+		}
+		href := strings.ReplaceAll(part[:end], "&amp;", "&")
 		u, err := url.Parse(href)
 		if err != nil || u.Path != "/invoices" || u.Query().Get("page") != "2" {
 			continue
@@ -339,7 +343,7 @@ func TestListPaginationKeepsFiltersInNextHref(t *testing.T) {
 		break
 	}
 	if next == nil {
-		t.Fatalf("no /invoices?…page=2 link in body")
+		t.Fatalf("no /invoices?…page=2 Next link in body")
 	}
 	if next.Get("supplier") != "Eletro" || next.Get("status") != "pago" {
 		t.Errorf("Next href query = %v, want supplier=Eletro and status=pago kept", next)
