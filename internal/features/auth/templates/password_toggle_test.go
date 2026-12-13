@@ -30,7 +30,7 @@ func TestLoginPasswordToggleContract(t *testing.T) {
 		// Static fallback: the field is masked before Alpine initialises and
 		// stays masked when JavaScript never runs.
 		`type="password"`,
-		`style="display:none;"`,
+		`style="display: none"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("login password toggle is missing %q", want)
