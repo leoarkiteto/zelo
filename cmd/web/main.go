@@ -237,8 +237,10 @@ func main() {
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
-	assets.Configure("web/static")
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("web/static"))))
+	// The asset versioner must hash the same directory the /static/ route serves.
+	const staticDir = "web/static"
+	assets.Configure(staticDir)
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir(staticDir))))
 
 	var root http.Handler = mux
 	root = middleware.Recover(logger)(root)
