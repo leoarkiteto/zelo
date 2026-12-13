@@ -152,7 +152,7 @@ templ ticketDetailBody(data TicketDetailPageData) {
 				<h2 class="text-lg font-bold text-ink-900">{ i18n.T(data.Locale, "tickets.reply") }</h2>
 				<form method="POST" action={ templ.URL("/tickets/" + data.Ticket.ID + "/reply") } class="grid gap-4">
 					<input type="hidden" name="csrf_token" value={ data.CSRF }/>
-					<textarea class="input" id="content" name="content" rows="4" required maxlength="2000"></textarea>
+					<textarea class="input" id="content" name="content" rows="4" required maxlength="2000" aria-label={ i18n.T(data.Locale, "tickets.reply") }></textarea>
 					<div class="flex gap-2">
 						<button class="btn btn-primary" type="submit">{ i18n.T(data.Locale, "tickets.send_reply") }</button>
 					</div>

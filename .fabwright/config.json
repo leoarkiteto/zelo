@@ -6,7 +6,8 @@
       "format": "gofmt -w {file}",
       "lint": "make lint",
       "test": "make test",
-      "build": "make build"
+      "build": "make build",
+      "e2e": "make e2e"
     }
   },
   "verification": {

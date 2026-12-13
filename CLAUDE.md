@@ -24,6 +24,7 @@ tickets, roles/invitations, profile, i18n). Module path:
 | Rebuild Tailwind | `make tailwind` (input `assets/css/input.css` → `web/static/css/output.css`) |
 | Unit tests | `make test` (`go test ./...`) |
 | Full checks | `make check` (tests + feature-boundary + template-boundary scripts) |
+| Browser e2e | `make e2e` (optional `E2E_ARGS=specs/auth.spec.ts`); `make e2e-ui` for the Playwright UI |
 | Scaffold a feature | `scripts/new-feature.sh <feature-name>` |
 | Dev services | `make db-up (docker compose up -d)` (PostgreSQL 16 + Redis 7) |
 
@@ -87,6 +88,36 @@ tickets, roles/invitations, profile, i18n). Module path:
 - Full-app flows are exercised via `httptest` with a cookie jar + CSRF token
   scraping (`csrfFrom`, `postForm`, `getPage` helpers in
   `tests/integration/integration_test.go`).
+- **Browser e2e** (Playwright, TypeScript, Chromium) lives in `e2e/` and runs
+  only through `make e2e` / `make e2e-ui` (needs Node per `.nvmrc`, plus docker
+  PostgreSQL + Redis up). It is the only layer that executes JavaScript (HTMX
+  swaps, Alpine CSP, browser history); see
+  [ADR 0006](docs/adr/0006-e2e-com-playwright-em-node.md). Details:
+  - **Isolation:** `make e2e` defines its own environment (it ignores `.env`),
+    recreates the throwaway database `zelo_e2e` and Redis DB 15 via
+    `go run ./e2e/resetdb`, migrates, seeds, builds `bin/web` and serves it on
+    `:8090`. `resetdb` validates the **effective** database name as pgx parses
+    it (so `?dbname=` / `?database=` overrides and `PGDATABASE` are checked): it
+    must end in `_e2e`, be a plain lowercase identifier of at most 63 bytes, and
+    the URL must not carry both keys. It also refuses Redis DB 0. The rules have
+    unit tests (`go test ./e2e/resetdb/...`, part of `make test`).
+    Override with `E2E_DATABASE_URL` / `E2E_REDIS_URL`.
+  - **Roles:** `e2e/auth.setup.ts` logs in once per role and stores the session
+    in `e2e/.auth/`: `syndic` (`syndic@example.com`), owner `carla.pereira`,
+    tenant `julia.rocha`. `ana.costa` is reserved for the language spec
+    (`profile-language.spec.ts` has no lock; `--repeat-each` > 1 is not
+    supported for it).
+  - **Guard:** specs import `test`/`expect` from `e2e/fixtures` (never from
+    `@playwright/test`). The guard fixture fails any test with console errors,
+    page errors, CSP violations or undeclared HTTP responses >= 400; declare
+    expected ones per test with `allowedHttpErrors` / `allowedConsoleErrors`
+    (`test.use`, with `allow(...)` for 2+ entries, see Common pitfalls).
+    `guard-selftest.spec.ts` proves the guard still fails.
+  - **Second-context pages** (a second browser context/page in one test) are
+    outside the fixture: `await collectOffences(page)` before the first
+    `goto`, then assert with `formatOffences`.
+  - **Parallel-safe data:** specs run fully parallel against one database, so
+    create records with a unique suffix from `uniq()`.
 
 ## Conventions to keep
 
@@ -114,6 +145,25 @@ tickets, roles/invitations, profile, i18n). Module path:
   vertical-slice boundary check fails.
 - Writing to the old PostgreSQL `sessions` table — sessions are Redis-only now.
 - Running `-seed` against production (`APP_ENV=production`) — it refuses on purpose.
+- E2E: `make e2e` reuses a server already listening on `:8090` outside CI, and
+  that server runs the **previous** build. Close `make e2e-ui` (or any stray
+  `bin/web` on `:8090`) before `make e2e`.
+- E2E: never point `E2E_DATABASE_URL` at `zelo` or `E2E_REDIS_URL` at DB 0; the
+  suite wipes both on every run (`resetdb` refuses, but do not try).
+- E2E: `e2e/` is excluded from Tailwind sources (`@source not "../../e2e";` in
+  `assets/css/input.css`); do not remove it, or test strings leak into the
+  production CSS.
+- E2E: invalid-login tests must not use the role users (`syndic`, `carla.pereira`,
+  `julia.rocha`): 5 failed attempts lock the account and break every spec that
+  shares the stored session. Use a throwaway or unknown email.
+- E2E: the guard's CSP-violation check is **dormant** until the app sends a
+  `Content-Security-Policy` header (none exists yet); it will start failing
+  tests as soon as one is added.
+- E2E: allow-lists (`allowedHttpErrors`, `allowedConsoleErrors`) with 2 or more
+  entries must be declared with `allow(...)` from `e2e/fixtures`, e.g.
+  `test.use({ allowedConsoleErrors: allow(/a/, /b/) })`. Playwright reads a bare
+  array of 2+ entries as a `[value, options]` fixture tuple; the guard fails
+  fast with a clear message if this is done wrong. Single-entry arrays are fine.
 - Editing `web/static/js/*.min.js` — htmx (v4.0.0) and the Alpine CSP build are
   both pinned vendored copies, served from `web/static/js` at `/static/js/`.
 - Vendoring **AlpineJS** outside the scope the constitution allows. Alpine is a

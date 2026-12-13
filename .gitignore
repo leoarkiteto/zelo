@@ -23,6 +23,13 @@ Thumbs.db
 # Node tooling
 node_modules/
 
+# Playwright e2e output (storage states hold session cookies)
+test-results/
+playwright-report/
+blob-report/
+e2e/.auth/
+e2e/.uploads/
+
 # Local build output
 /bin/
 /tmp/

@@ -30,7 +30,11 @@ templ FormField(p FormFieldProps) {
 }
 
 templ Alert(p AlertProps) {
-	<p class={ alertClass(p) }>{ p.Message }</p>
+	if p.Variant == AlertVariantError {
+		<p class={ alertClass(p) } role="alert">{ p.Message }</p>
+	} else {
+		<p class={ alertClass(p) }>{ p.Message }</p>
+	}
 }
 
 templ EmptyState(p EmptyStateProps) {

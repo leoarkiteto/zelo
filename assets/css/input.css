@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Browser e2e specs are test code: never let them shape production CSS. */
+@source not "../../e2e";
+
 @theme {
   /* ink — navy text hierarchy (from reference screenshots: ~#001020 body, #103040 headings) */
   --color-ink-950: #001020;

@@ -55,9 +55,45 @@ The app listens on `HTTP_ADDR` (default `:8080`) — open <http://localhost:8080
 | `make tailwind` | Compile `assets/css/input.css` to `web/static/css/output.css`             |
 | `make test`     | Run unit tests (`go test ./...`)                                          |
 | `make check`    | Run tests plus feature-boundary, template-boundary, and inline-SVG checks |
+| `make e2e`      | Run the Playwright browser e2e suite (`E2E_ARGS=specs/auth.spec.ts` to narrow it) |
+| `make e2e-ui`   | Same preparation, then open the Playwright UI                             |
 
 Integration tests under `tests/` additionally require `TEST_DATABASE_URL` and
 `TEST_REDIS_URL` pointing at a disposable PostgreSQL database and Redis instance.
+
+### Browser e2e tests
+
+`e2e/` holds a [Playwright](https://playwright.dev) suite (TypeScript, Chromium)
+that drives the real binary in a browser, covering what the `httptest`
+integration tests cannot: HTMX swaps, the Alpine CSP build and browser history.
+It is Node tooling only (see [ADR 0006](docs/adr/0006-e2e-com-playwright-em-node.md)).
+
+- **Prerequisites:** Node as pinned in `.nvmrc`, Go, and PostgreSQL + Redis
+  running (`docker compose up -d`). `make e2e` runs `npm ci` and installs
+  Chromium when needed.
+- **Isolation:** the targets ignore `.env` and define their own environment.
+  Each run recreates the throwaway database `zelo_e2e` and Redis DB 15
+  (`go run ./e2e/resetdb`), migrates, seeds, builds `bin/web` and serves it on
+  `:8090`. `resetdb` validates the *effective* database name as pgx parses it
+  (so `?dbname=` / `?database=` overrides and `PGDATABASE` are checked too): it
+  must end in `_e2e`, be a plain lowercase identifier of at most 63 bytes, and
+  the URL must not carry both keys. It also refuses Redis DB 0. These rules
+  have unit tests (`go test ./e2e/resetdb/...`, part of `make test`).
+  Override with `E2E_DATABASE_URL` / `E2E_REDIS_URL`, but never point them at
+  the dev database `zelo` or Redis DB 0.
+- **Guard:** specs import from `e2e/fixtures`; any test with console errors,
+  page errors, CSP violations or undeclared HTTP responses >= 400 fails unless
+  it declares them with `allowedHttpErrors` / `allowedConsoleErrors` (declare
+  lists of 2 or more entries with `allow(...)` from `e2e/fixtures`). The CSP
+  check is dormant until the app sends a `Content-Security-Policy` header.
+- **Server reuse:** outside CI a server already on `:8090` is reused and runs
+  its own (possibly stale) build; close `make e2e-ui` before `make e2e`.
+- **Reports:** failures leave `playwright-report/` and `test-results/`
+  (gitignored).
+- **CI:** `.github/workflows/ci.yml` has three jobs: `check` (vet, unit tests,
+  boundary scripts, generated files up to date), `integration` (Go suite
+  against PostgreSQL + Redis) and `e2e` (`make e2e`, uploading the Playwright
+  report on failure).
 
 ## Directory layout
 
@@ -106,6 +142,7 @@ Integration tests under `tests/` additionally require `TEST_DATABASE_URL` and
 ├── migrations/             # SQL migrations (forward-only, applied by a minimal runner)
 ├── scripts/                # build/dev helpers (Tailwind watch, templ generate, migrate, new-feature)
 ├── tests/                  # full-app integration tests against PostgreSQL + Redis (require TEST_DATABASE_URL + TEST_REDIS_URL)
+├── e2e/                    # Playwright browser e2e suite (specs, fixtures, resetdb helper) — run with `make e2e`
 ├── build/                  # packaging & CI — Dockerfile, .dockerignore
 ├── docs/                   # design docs, ADRs
 └── tools/                  # helper tooling (templ, air, ...) pinned in tools.go
