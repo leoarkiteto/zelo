@@ -66,19 +66,22 @@ func TestIconFallsBackForUnknownKind(t *testing.T) {
 
 func TestIconCatalogIsComplete(t *testing.T) {
 	want := map[IconKind]string{
-		IconKindBuilding:    "apartment",
-		IconKindMail:        "mail",
-		IconKindUsers:       "group",
-		IconKindHome:        "home",
-		IconKindKey:         "key",
-		IconKindInfo:        "info",
-		IconKindChevronLeft: "chevron_left",
-		IconKindArrowRight:  "arrow_forward",
-		IconKindClipboard:   "content_paste",
-		IconKindTag:         "label",
-		IconKindEye:         "visibility",
-		IconKindEyeOff:      "visibility_off",
-		IconKindMenu:        "menu",
+		IconKindBuilding:     "apartment",
+		IconKindMail:         "mail",
+		IconKindUsers:        "group",
+		IconKindHome:         "home",
+		IconKindKey:          "key",
+		IconKindInfo:         "info",
+		IconKindChevronLeft:  "chevron_left",
+		IconKindArrowRight:   "arrow_forward",
+		IconKindClipboard:    "content_paste",
+		IconKindTag:          "label",
+		IconKindEye:          "visibility",
+		IconKindEyeOff:       "visibility_off",
+		IconKindMenu:         "menu",
+		IconKindFirstPage:    "first_page",
+		IconKindChevronRight: "chevron_right",
+		IconKindLastPage:     "last_page",
 	}
 	for kind, ligature := range want {
 		if got := materialName(kind); got != ligature {

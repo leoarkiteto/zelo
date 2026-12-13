@@ -6,16 +6,29 @@ import (
 
 	"github.com/leoarkiteto/zelo/internal/shared/i18n"
 	"github.com/leoarkiteto/zelo/internal/shared/pagination"
+	"github.com/leoarkiteto/zelo/internal/shared/templates/atoms"
 )
 
-// PaginationProps drives the shared list pagination nav. An empty PrevHref or
-// NextHref hides the matching link.
+// PaginationItem is one entry of the page-number window: a page link, the
+// current page, or an ellipsis gap.
+type PaginationItem struct {
+	Number   int
+	Href     string
+	Current  bool
+	Ellipsis bool
+}
+
+// PaginationProps drives the shared list pagination nav. An empty href renders
+// the matching edge control disabled.
 type PaginationProps struct {
 	Locale     i18n.Language
 	Current    int
 	TotalPages int
+	FirstHref  string
 	PrevHref   string
 	NextHref   string
+	LastHref   string
+	Items      []PaginationItem
 }
 
 // PaginationFrom builds PaginationProps from a Page; links keep the active
@@ -23,26 +36,68 @@ type PaginationProps struct {
 func PaginationFrom(l i18n.Language, p pagination.Page, path string, q url.Values, param string) PaginationProps {
 	props := PaginationProps{Locale: l, Current: p.Number, TotalPages: p.TotalPages}
 	if p.HasPrev() {
+		props.FirstHref = pagination.URL(path, q, param, 1)
 		props.PrevHref = pagination.URL(path, q, param, p.Number-1)
 	}
 	if p.HasNext() {
 		props.NextHref = pagination.URL(path, q, param, p.Number+1)
+		props.LastHref = pagination.URL(path, q, param, p.TotalPages)
+	}
+	for _, w := range pagination.Window(p.Number, p.TotalPages, 2) {
+		item := PaginationItem{Number: w.Number, Ellipsis: w.Ellipsis}
+		if !w.Ellipsis {
+			item.Current = w.Number == p.Number
+			if !item.Current {
+				item.Href = pagination.URL(path, q, param, w.Number)
+			}
+		}
+		props.Items = append(props.Items, item)
 	}
 	return props
 }
 
+func paginationNavLabel(p PaginationProps) string {
+	return i18n.T(p.Locale, "pagination.label") + ", " + fmt.Sprintf(i18n.T(p.Locale, "pagination.page_of"), p.Current, p.TotalPages)
+}
+
 templ Pagination(p PaginationProps) {
 	if p.TotalPages > 1 {
-		<nav class="flex items-center justify-between" aria-label={ i18n.T(p.Locale, "pagination.label") }>
-			<p class="text-sm text-ink-600">{ fmt.Sprintf(i18n.T(p.Locale, "pagination.page_of"), p.Current, p.TotalPages) }</p>
-			<div class="flex gap-2">
-				if p.PrevHref != "" {
-					<a class="btn btn-secondary btn-sm" href={ templ.URL(p.PrevHref) }>{ i18n.T(p.Locale, "pagination.previous") }</a>
+		<nav class="flex flex-wrap items-center justify-center gap-2 py-4" aria-label={ paginationNavLabel(p) }>
+			@paginationEdge(p, "first", p.FirstHref, atoms.IconKindFirstPage, "pagination.first", true)
+			@paginationEdge(p, "prev", p.PrevHref, atoms.IconKindChevronLeft, "pagination.previous", true)
+			for _, it := range p.Items {
+				if it.Ellipsis {
+					<span class="page-gap" aria-hidden="true">&hellip;</span>
+				} else if it.Current {
+					<span class="page-link-current" aria-current="page">{ fmt.Sprint(it.Number) }</span>
+				} else {
+					<a class="page-link" href={ templ.URL(it.Href) } aria-label={ fmt.Sprintf(i18n.T(p.Locale, "pagination.page_n"), it.Number) }>{ fmt.Sprint(it.Number) }</a>
 				}
-				if p.NextHref != "" {
-					<a class="btn btn-secondary btn-sm" href={ templ.URL(p.NextHref) }>{ i18n.T(p.Locale, "pagination.next") }</a>
-				}
-			</div>
+			}
+			@paginationEdge(p, "next", p.NextHref, atoms.IconKindChevronRight, "pagination.next", false)
+			@paginationEdge(p, "last", p.LastHref, atoms.IconKindLastPage, "pagination.last", false)
 		</nav>
+	}
+}
+
+templ paginationEdge(p PaginationProps, name, href string, icon atoms.IconKind, key i18n.MessageKey, iconFirst bool) {
+	if href == "" {
+		<span class="page-link-disabled" role="link" aria-disabled="true" aria-label={ i18n.T(p.Locale, key) }>
+			@paginationEdgeInner(p, icon, key, iconFirst)
+		</span>
+	} else {
+		<a class="page-link" href={ templ.URL(href) } data-pagination={ name } aria-label={ i18n.T(p.Locale, key) }>
+			@paginationEdgeInner(p, icon, key, iconFirst)
+		</a>
+	}
+}
+
+templ paginationEdgeInner(p PaginationProps, icon atoms.IconKind, key i18n.MessageKey, iconFirst bool) {
+	if iconFirst {
+		@atoms.Icon(atoms.IconProps{Kind: icon, Class: "h-4 w-4"})
+		<span class="hidden sm:inline">{ i18n.T(p.Locale, key) }</span>
+	} else {
+		<span class="hidden sm:inline">{ i18n.T(p.Locale, key) }</span>
+		@atoms.Icon(atoms.IconProps{Kind: icon, Class: "h-4 w-4"})
 	}
 }

@@ -17,9 +17,21 @@ import (
 
 var paginationHrefRe = regexp.MustCompile(`href="(/finance/[^"]*(?:_page|page)=[^"]*)"`)
 
+// nextEdgeHrefRe matches only the Next edge link (never a page-number link,
+// which carries the same hrefs).
+var nextEdgeHrefRe = regexp.MustCompile(`href="(/finance/[^"]*)" data-pagination="next"`)
+
 func paginationHrefs(body string) []url.Values {
+	return hrefQueries(paginationHrefRe, body)
+}
+
+func nextEdgeHrefs(body string) []url.Values {
+	return hrefQueries(nextEdgeHrefRe, body)
+}
+
+func hrefQueries(re *regexp.Regexp, body string) []url.Values {
 	var out []url.Values
-	for _, m := range paginationHrefRe.FindAllStringSubmatch(body, -1) {
+	for _, m := range re.FindAllStringSubmatch(body, -1) {
 		u, err := url.Parse(html.UnescapeString(m[1]))
 		if err != nil {
 			continue
@@ -76,13 +88,13 @@ func TestStatementTablesPaginateIndependently(t *testing.T) {
 	}
 
 	var next url.Values
-	for _, q := range paginationHrefs(body) {
+	for _, q := range nextEdgeHrefs(body) {
 		if q.Get("settled_page") == "3" {
 			next = q
 		}
 	}
 	if next == nil {
-		t.Fatalf("no next link for the settled table in %v", paginationHrefs(body))
+		t.Fatalf("no Next edge link for the settled table in %v", nextEdgeHrefs(body))
 	}
 	if next.Get("unit") != "un1" || next.Get("canceled_page") != "2" {
 		t.Errorf("settled next link = %v, want unit=un1 and canceled_page=2 kept", next)
@@ -129,8 +141,8 @@ func TestBudgetsListPaginatesInMemory(t *testing.T) {
 		if n := strings.Count(body, `/view"`); n != tt.rows {
 			t.Errorf("%s rows = %d, want %d", tt.target, n, tt.rows)
 		}
-		hasPrev := strings.Contains(body, ">Previous<")
-		hasNext := strings.Contains(body, ">Next<")
+		hasPrev := strings.Contains(body, `data-pagination="prev"`)
+		hasNext := strings.Contains(body, `data-pagination="next"`)
 		if hasPrev != tt.prev || hasNext != tt.next {
 			t.Errorf("%s prev=%v next=%v, want %v/%v", tt.target, hasPrev, hasNext, tt.prev, tt.next)
 		}

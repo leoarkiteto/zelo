@@ -1,9 +1,13 @@
 package organisms
 
 import (
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/leoarkiteto/zelo/internal/shared/assets"
 	"github.com/leoarkiteto/zelo/internal/shared/i18n"
 	"github.com/leoarkiteto/zelo/internal/shared/templates/testutil"
 )
@@ -27,6 +31,39 @@ func TestLayoutRendersDocument(t *testing.T) {
 	appAt := strings.Index(html, `src="/static/js/app.js"`)
 	alpineAt := strings.Index(html, `src="/static/js/alpine-csp.min.js"`)
 	if appAt > alpineAt {
+		t.Errorf("Layout must load app.js before alpine-csp.min.js (app.js at %d, alpine at %d)", appAt, alpineAt)
+	}
+}
+
+// With assets configured, output.css and app.js carry ?v=<content hash> so a
+// rebuilt file gets a new URL; the vendored htmx/alpine files stay plain and
+// the app.js-before-alpine order is kept.
+func TestLayoutVersionsStaticAssets(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{"css/output.css": "body{}", "js/app.js": "// app"} {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assets.Configure(dir)
+	t.Cleanup(func() { assets.Configure("") })
+
+	html := testutil.RenderToString(t, Layout("Título", i18n.LanguagePTBR, nil, testutil.Component("body")))
+	css := regexp.MustCompile(`href="/static/css/output\.css\?v=[0-9a-f]{12}"`)
+	app := regexp.MustCompile(`src="/static/js/app\.js\?v=[0-9a-f]{12}"`)
+	if !css.MatchString(html) || !app.MatchString(html) {
+		t.Errorf("Layout must version output.css and app.js: %q", html)
+	}
+	for _, want := range []string{`src="/static/js/htmx.min.js"`, `src="/static/js/alpine-csp.min.js"`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("vendored script must keep its plain URL %q: %q", want, html)
+		}
+	}
+	if appAt, alpineAt := app.FindStringIndex(html)[0], strings.Index(html, `src="/static/js/alpine-csp.min.js"`); appAt > alpineAt {
 		t.Errorf("Layout must load app.js before alpine-csp.min.js (app.js at %d, alpine at %d)", appAt, alpineAt)
 	}
 }

@@ -8,8 +8,11 @@ func init() {
 var enPagination = map[MessageKey]string{
 	"pagination.label":    "Pagination",
 	"pagination.page_of":  "Page %d of %d",
-	"pagination.previous": "Previous",
+	"pagination.previous": "Back",
 	"pagination.next":     "Next",
+	"pagination.first":    "First",
+	"pagination.last":     "Last",
+	"pagination.page_n":   "Page %d",
 }
 
 var ptbrPagination = map[MessageKey]string{
@@ -17,6 +20,9 @@ var ptbrPagination = map[MessageKey]string{
 	"pagination.page_of":  "Página %d de %d",
 	"pagination.previous": "Anterior",
 	"pagination.next":     "Próxima",
+	"pagination.first":    "Primeira",
+	"pagination.last":     "Última",
+	"pagination.page_n":   "Página %d",
 }
 
 var ptptPagination = map[MessageKey]string{
@@ -24,4 +30,7 @@ var ptptPagination = map[MessageKey]string{
 	"pagination.page_of":  "Página %d de %d",
 	"pagination.previous": "Anterior",
 	"pagination.next":     "Seguinte",
+	"pagination.first":    "Primeira",
+	"pagination.last":     "Última",
+	"pagination.page_n":   "Página %d",
 }

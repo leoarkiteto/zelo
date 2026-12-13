@@ -252,7 +252,7 @@ func TestExtraordinaryListPaginatesInMemory(t *testing.T) {
 	if !strings.Contains(body, "Extra-01") || !strings.Contains(body, "Extra-20") || strings.Contains(body, "Extra-21") {
 		t.Errorf("page 1 must hold rows 1-20 only")
 	}
-	if !strings.Contains(body, "page=2") || !strings.Contains(body, ">Next<") {
+	if !strings.Contains(body, `href="/finance/extraordinaries?page=2" data-pagination="next"`) {
 		t.Errorf("page 1 is missing the Next link")
 	}
 
@@ -260,7 +260,7 @@ func TestExtraordinaryListPaginatesInMemory(t *testing.T) {
 	if strings.Contains(body, "Extra-20") || !strings.Contains(body, "Extra-21") || !strings.Contains(body, "Extra-25") {
 		t.Errorf("page 2 must hold rows 21-25 only")
 	}
-	if strings.Contains(body, ">Next<") {
+	if strings.Contains(body, `data-pagination="next"`) || !strings.Contains(body, `<span class="page-link-disabled" role="link" aria-disabled="true" aria-label="Next"`) {
 		t.Errorf("last page must not link to a next page")
 	}
 }

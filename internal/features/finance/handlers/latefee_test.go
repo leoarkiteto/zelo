@@ -428,7 +428,7 @@ func TestDebtorsPagePaginatesInMemory(t *testing.T) {
 	if n := strings.Count(body, "/finance/my-charges?unit="); n != 20 {
 		t.Errorf("page 1 rows = %d, want 20", n)
 	}
-	if !strings.Contains(body, "page=2") || !strings.Contains(body, ">Next<") {
+	if !strings.Contains(body, `href="/finance/debtors?page=2" data-pagination="next"`) {
 		t.Errorf("page 1 is missing the Next link")
 	}
 
@@ -439,7 +439,7 @@ func TestDebtorsPagePaginatesInMemory(t *testing.T) {
 	if !strings.Contains(body, "U21") || !strings.Contains(body, "U25") || strings.Contains(body, "U20") {
 		t.Errorf("page 2 must hold units 21-25 only")
 	}
-	if strings.Contains(body, ">Next<") {
+	if strings.Contains(body, `data-pagination="next"`) || !strings.Contains(body, `<span class="page-link-disabled" role="link" aria-disabled="true" aria-label="Next"`) {
 		t.Errorf("last page must not link to a next page")
 	}
 }

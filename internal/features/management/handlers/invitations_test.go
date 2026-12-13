@@ -60,7 +60,7 @@ func TestInvitationsGETPaginatesInMemory(t *testing.T) {
 	if !strings.Contains(body, "guest20@example.com") || strings.Contains(body, "guest21@example.com") {
 		t.Errorf("page 1 should list guest01..guest20 only")
 	}
-	if !strings.Contains(body, `href="/invitations?page=2"`) {
+	if !strings.Contains(body, `href="/invitations?page=2" data-pagination="next"`) {
 		t.Errorf("page 1 missing next link /invitations?page=2")
 	}
 
@@ -86,7 +86,7 @@ func TestInvitationsPOSTRerenderLinksToListPath(t *testing.T) {
 	if !strings.Contains(body, "guest20@example.com") || strings.Contains(body, "guest21@example.com") {
 		t.Errorf("re-render should list guest01..guest20 only")
 	}
-	if !strings.Contains(body, `href="/invitations?page=2"`) {
+	if !strings.Contains(body, `href="/invitations?page=2" data-pagination="next"`) {
 		t.Errorf("next link should be /invitations?page=2")
 	}
 	if strings.Contains(body, "/revoke?") {
