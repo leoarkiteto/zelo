@@ -543,6 +543,9 @@ func TestQuotaTitleAndPeriodPerLocale(t *testing.T) {
 			quotaIDs: map[string]bool{"q1": true},
 		})
 		deps.Quotas = fq
+		// Pin the clock: the list shows the current month, which must not be
+		// the December period the card asserts is absent from the list.
+		deps.Now = func() time.Time { return time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC) }
 		router := financeRouter(user, sess, deps)
 		for name, page := range map[string]struct {
 			target, want string

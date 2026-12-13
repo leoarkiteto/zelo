@@ -28,7 +28,7 @@ func TestPagesRender(t *testing.T) {
 	}{
 		{"login",
 			LoginPage(LoginPageData{CSRF: "tok"}),
-			[]string{"Sign in", "Forgot your password", "material-symbols-outlined", `data-icon="eye"`, `data-icon="eye-off"`, "visibility", "visibility_off", `style="display:none;"`}},
+			[]string{"Sign in", "Forgot your password", "material-symbols-outlined", `data-icon="eye"`, `data-icon="eye-off"`, "visibility", "visibility_off", `style="display: none"`}},
 		{"login-error",
 			LoginPage(LoginPageData{CSRF: "tok", Error: "Invalid email or password."}),
 			[]string{"alert-error", "Invalid email or password."}},
