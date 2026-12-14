@@ -170,6 +170,13 @@ tickets, roles/invitations, profile, i18n). Module path:
   fast with a clear message if this is done wrong. Single-entry arrays are fine.
 - Editing `web/static/js/*.min.js` — htmx (v4.0.0) and the Alpine CSP build are
   both pinned vendored copies, served from `web/static/js` at `/static/js/`.
+- The language radios on `/profile` (`internal/features/profile/templates/profile.templ`)
+  depend on `hx-swap="outerHTML settle:0"` in htmx 4.0.0. With the default
+  settle delay, htmx re-inserts same-id elements with their old attributes and
+  applies the new ones afterwards, leaving no radio checked after the swap.
+  Write `settle:0`, never `settle:0ms` (kept as the truthy string "0ms").
+  `e2e/specs/profile-language.spec.ts` (`toBeChecked()` after each in-place
+  switch) is the guard; rerun it whenever htmx is upgraded.
 - Vendoring **AlpineJS** outside the scope the constitution allows. Alpine is a
   ratified exception to Principle VI (see `.specify/memory/constitution.md`) and
   is **last resort only**: use it only when neither HTMX nor Tailwind CSS can do
