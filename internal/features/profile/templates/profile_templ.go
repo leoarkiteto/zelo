@@ -279,7 +279,7 @@ func languageOption(data ProfilePageData, value string, flag string, label strin
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, " hx-trigger=\"change\" hx-post=\"/profile/language\" hx-target=\"#app-shell\" hx-swap=\"outerHTML\" class=\"peer sr-only\"> <span aria-hidden=\"true\" class=\"text-2xl leading-none\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, " hx-trigger=\"change\" hx-post=\"/profile/language\" hx-target=\"#app-shell\" hx-swap=\"outerHTML settle:0\" class=\"peer sr-only\"> <span aria-hidden=\"true\" class=\"text-2xl leading-none\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

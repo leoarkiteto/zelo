@@ -50,6 +50,20 @@ func TestAlertRendersVariant(t *testing.T) {
 	}
 }
 
+// TestAlertErrorHasAlertRole keeps the error alert reachable by role (the
+// browser e2e suite selects it with getByRole("alert")); other variants stay
+// plain paragraphs.
+func TestAlertErrorHasAlertRole(t *testing.T) {
+	errHTML := testutil.RenderToString(t, Alert(AlertProps{Variant: AlertVariantError, Message: "Denied"}))
+	if !strings.Contains(errHTML, `role="alert"`) {
+		t.Errorf("error Alert is missing role=alert in %q", errHTML)
+	}
+	okHTML := testutil.RenderToString(t, Alert(AlertProps{Variant: AlertVariantSuccess, Message: "Saved"}))
+	if strings.Contains(okHTML, `role=`) {
+		t.Errorf("success Alert must not carry a role in %q", okHTML)
+	}
+}
+
 func TestEmptyStateRendersParts(t *testing.T) {
 	html := testutil.RenderToString(t, EmptyState(EmptyStateProps{
 		Icon:   atoms.IconKindInfo,

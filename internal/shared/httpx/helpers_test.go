@@ -1,13 +1,83 @@
 package httpx
 
 import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/a-h/templ"
+	"github.com/leoarkiteto/zelo/internal/shared/middleware"
 	"github.com/leoarkiteto/zelo/internal/shared/security"
 )
+
+// headerCounter counts WriteHeader calls reaching the underlying writer.
+type headerCounter struct {
+	http.ResponseWriter
+	codes []int
+}
+
+func (h *headerCounter) WriteHeader(code int) {
+	h.codes = append(h.codes, code)
+	h.ResponseWriter.WriteHeader(code)
+}
+
+var errRender = errors.New("render failed")
+
+func failingComponent() templ.Component {
+	return templ.ComponentFunc(func(context.Context, io.Writer) error { return errRender })
+}
+
+// serveRender runs h behind the Logging middleware, as in the real server.
+func serveRender(ctx context.Context, h http.HandlerFunc) *headerCounter {
+	hc := &headerCounter{ResponseWriter: httptest.NewRecorder()}
+	req := httptest.NewRequest(http.MethodGet, "/x", nil).WithContext(ctx)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	middleware.Logging(logger)(h).ServeHTTP(hc, req)
+	return hc
+}
+
+func TestRenderFailureAfterWriteHeaderDoesNotWriteHeaderAgain(t *testing.T) {
+	hc := serveRender(context.Background(), func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		Render(w, r, failingComponent())
+	})
+	if len(hc.codes) != 1 || hc.codes[0] != http.StatusForbidden {
+		t.Fatalf("underlying WriteHeader calls = %v, want [403]", hc.codes)
+	}
+}
+
+func TestRenderFailureWithCancelledContextDoesNotWriteHeaderAgain(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	hc := serveRender(ctx, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		Render(w, r, failingComponent())
+	})
+	if len(hc.codes) != 1 {
+		t.Fatalf("underlying WriteHeader calls = %v, want exactly one", hc.codes)
+	}
+	// Even on an untouched response a gone client gets no second attempt.
+	hc = serveRender(ctx, func(w http.ResponseWriter, r *http.Request) {
+		Render(w, r, failingComponent())
+	})
+	if len(hc.codes) != 0 {
+		t.Fatalf("WriteHeader calls for a cancelled request = %v, want none", hc.codes)
+	}
+}
+
+func TestRenderFailureOnUntouchedResponseSends500(t *testing.T) {
+	hc := serveRender(context.Background(), func(w http.ResponseWriter, r *http.Request) {
+		Render(w, r, failingComponent())
+	})
+	if len(hc.codes) != 1 || hc.codes[0] != http.StatusInternalServerError {
+		t.Fatalf("underlying WriteHeader calls = %v, want [500]", hc.codes)
+	}
+}
 
 func csrfCookies(rec *httptest.ResponseRecorder) []*http.Cookie {
 	var out []*http.Cookie

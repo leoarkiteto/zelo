@@ -2,6 +2,7 @@
 package httpx
 
 import (
+	"log"
 	"net/http"
 
 	"github.com/a-h/templ"
@@ -12,11 +13,28 @@ import (
 	"github.com/leoarkiteto/zelo/internal/shared/templates/organisms"
 )
 
-// Render renders a templ component, returning a 500 on failure.
+// headerReporter is implemented by the logging middleware's response writer.
+type headerReporter interface{ HeaderWritten() bool }
+
+// Render renders a templ component, returning a 500 on failure. The 500 is only
+// sent while the response is still untouched: when the client already went away
+// (cancelled request context) or the status line was already sent (e.g. the
+// handler called WriteHeader(403) before rendering), a second WriteHeader would
+// only trigger net/http's "superfluous response.WriteHeader call", so the
+// failure is just logged.
 func Render(w http.ResponseWriter, r *http.Request, comp templ.Component) {
-	if err := comp.Render(r.Context(), w); err != nil {
-		http.Error(w, "Failed to render page", http.StatusInternalServerError)
+	err := comp.Render(r.Context(), w)
+	if err == nil {
+		return
 	}
+	if r.Context().Err() != nil {
+		return // client gone; nothing useful can be sent
+	}
+	log.Printf("render %s %s: %v", r.Method, r.URL.Path, err)
+	if hr, ok := w.(headerReporter); ok && hr.HeaderWritten() {
+		return
+	}
+	http.Error(w, "Failed to render page", http.StatusInternalServerError)
 }
 
 // RenderError renders the shared error page with the given status and message

@@ -196,6 +196,32 @@ func (s *InvoiceService) Register(
 	return s.create(ctx, actorID, condoID, inv, true)
 }
 
+// replayOnDuplicate resolves a duplicate-document error raised while creating
+// with an idempotency key. A concurrent request with the same key may have
+// committed the invoice after the first key lookup missed; the duplicate is
+// then that very invoice, so the key is looked up again and the existing
+// invoice is returned as an idempotent replay (FR-24). Any other error, or a
+// key that is still unknown (repositories.ErrNotFound), is returned unchanged.
+// A failure of the lookup itself is returned instead of the duplicate, so an
+// infrastructure error is not reported as a duplicate invoice.
+func (s *InvoiceService) replayOnDuplicate(
+	ctx context.Context,
+	condoID, key string,
+	err error,
+) (SaveResult, error) {
+	if _, ok := errors.AsType[*DuplicateInvoiceError](err); !ok || key == "" {
+		return SaveResult{}, err
+	}
+	id, ferr := s.Invoices.FindByIdempotencyKey(ctx, condoID, key)
+	if errors.Is(ferr, repositories.ErrNotFound) {
+		return SaveResult{}, err
+	}
+	if ferr != nil {
+		return SaveResult{}, fmt.Errorf("find invoice by idempotency key: %w", ferr)
+	}
+	return SaveResult{ID: id, Existing: true}, nil
+}
+
 func (s *InvoiceService) create(
 	ctx context.Context,
 	actorID, condoID string,
@@ -217,7 +243,7 @@ func (s *InvoiceService) create(
 		return SaveResult{}, err
 	}
 	if err := s.checkDuplicate(ctx, inv); err != nil {
-		return SaveResult{}, err
+		return s.replayOnDuplicate(ctx, condoID, inv.IdempotencyKey, err)
 	}
 	inv.CreatedBy, inv.UpdatedBy = actorID, actorID
 
@@ -227,7 +253,7 @@ func (s *InvoiceService) create(
 		if errors.As(err, &key) && key.ExistingID != "" {
 			return SaveResult{ID: key.ExistingID, Existing: true}, nil
 		}
-		return SaveResult{}, mapSaveErr(err)
+		return s.replayOnDuplicate(ctx, condoID, inv.IdempotencyKey, mapSaveErr(err))
 	}
 	ev := model.AuditInvoiceCreated
 	if register {

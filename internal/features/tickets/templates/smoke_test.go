@@ -48,6 +48,16 @@ func ticketFixture() TicketView {
 	}
 }
 
+// TestTicketReplyFieldHasAccessibleName keeps the syndic reply textarea
+// reachable by label (the browser e2e suite selects it with getByLabel).
+func TestTicketReplyFieldHasAccessibleName(t *testing.T) {
+	html := renderToString(t, TicketDetailPage(TicketDetailPageData{Shell: shellFixture(), Locale: i18n.LanguageEN, CSRF: "tok",
+		Ticket: ticketFixture(), IsSyndic: true}))
+	if !strings.Contains(html, `name="content" rows="4" required maxlength="2000" aria-label="Reply"`) {
+		t.Errorf("reply textarea is missing aria-label=Reply in %q", html)
+	}
+}
+
 // TestTicketsPagesRender guards every tickets page against render panics and
 // checks that core structure is present (rendered in pt-br).
 func TestTicketsPagesRender(t *testing.T) {
