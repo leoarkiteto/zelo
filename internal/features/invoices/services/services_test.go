@@ -28,6 +28,8 @@ type fakeRepo struct {
 	saveErr     error
 	attachErr   error
 	saveCalls   int
+	keyMisses   int // the next N FindByIdempotencyKey calls miss
+	keyLookups  int // FindByIdempotencyKey calls made
 	lastSaved   domain.Invoice
 	lastUpdated domain.Invoice
 }
@@ -122,6 +124,11 @@ func (f *fakeRepo) List(context.Context, string, domain.ListFilter) (domain.List
 	return domain.ListResult{}, nil
 }
 func (f *fakeRepo) FindByIdempotencyKey(_ context.Context, condo, key string) (string, error) {
+	f.keyLookups++
+	if f.keyMisses > 0 { // simulates a concurrent commit landing after the first lookup
+		f.keyMisses--
+		return "", repositories.ErrNotFound
+	}
 	for _, inv := range f.invoices {
 		if inv.CondominiumID == condo && inv.IdempotencyKey == key && key != "" {
 			return inv.ID, nil
@@ -540,6 +547,45 @@ func TestIdempotentCreateOnRepositoryKeyViolation(t *testing.T) {
 	}
 }
 
+// A concurrent request with the same key commits between our key lookup and
+// checkDuplicate: the document duplicate is that same invoice, so it is a replay.
+func TestIdempotentReplayWhenCheckDuplicateFindsSameKeyInvoice(t *testing.T) {
+	e := newEnv(t)
+	first := e.registered(t)
+	auditsBefore, savesBefore := len(e.audit.events), e.repo.saveCalls
+	e.repo.keyMisses = 1
+	res, err := e.svc.Register(context.Background(), actor, condoA, validInvoice())
+	if err != nil {
+		t.Fatalf("want idempotent replay, got %v", err)
+	}
+	if !res.Existing || res.ID != first {
+		t.Errorf("res = %+v, want existing %s", res, first)
+	}
+	if e.repo.saveCalls != savesBefore || len(e.audit.events) != auditsBefore {
+		t.Error("a replay must not save or audit")
+	}
+}
+
+// The insert loses the race on the document constraint before the key one.
+func TestIdempotentReplayWhenSaveReportsDuplicateDocument(t *testing.T) {
+	e := newEnv(t)
+	e.repo.invoices["inv-pre"] = &domain.Invoice{
+		ID: "inv-pre", CondominiumID: condoA, IdempotencyKey: "key-1", Number: "OTHER 1",
+	}
+	e.repo.keyMisses = 1
+	e.repo.saveErr = fmt.Errorf("save invoice: %w", &repositories.DuplicateInvoiceError{ExistingID: "inv-x"})
+	res, err := e.svc.Register(context.Background(), actor, condoA, validInvoice())
+	if err != nil {
+		t.Fatalf("want idempotent replay, got %v", err)
+	}
+	if !res.Existing || res.ID != "inv-pre" {
+		t.Errorf("res = %+v, want existing inv-pre", res)
+	}
+	if len(e.audit.events) != 0 {
+		t.Error("no audit for an idempotent replay")
+	}
+}
+
 func TestDuplicateInvoiceCarriesExistingID(t *testing.T) {
 	e := newEnv(t)
 	first := e.registered(t)
@@ -554,6 +600,48 @@ func TestDuplicateInvoiceCarriesExistingID(t *testing.T) {
 	if !errors.Is(err, ErrDuplicateInvoice) {
 		t.Error("errors.Is(ErrDuplicateInvoice) should be true")
 	}
+}
+
+// Without an idempotency key there is nothing to replay: a document duplicate
+// stays a *DuplicateInvoiceError and no key lookup is made at all (the fake and
+// the store treat an empty key as not found, so the lookup count is what proves
+// the guard in replayOnDuplicate).
+func TestDuplicateWithoutKeyStaysDuplicate(t *testing.T) {
+	t.Run("checkDuplicate", func(t *testing.T) {
+		e := newEnv(t)
+		first := e.registered(t)
+		savesBefore, lookupsBefore := e.repo.saveCalls, e.repo.keyLookups
+		inv := validInvoice()
+		inv.IdempotencyKey = ""
+		_, err := e.svc.Register(context.Background(), actor, condoA, inv)
+		var dup *DuplicateInvoiceError
+		if !errors.As(err, &dup) || dup.ExistingID != first {
+			t.Fatalf("want DuplicateInvoiceError{%s}, got %v", first, err)
+		}
+		if e.repo.saveCalls != savesBefore || len(e.audit.events) != 0 {
+			t.Error("a duplicate must not save or audit")
+		}
+		if e.repo.keyLookups != lookupsBefore {
+			t.Errorf("key lookups = %d, want none without a key", e.repo.keyLookups-lookupsBefore)
+		}
+	})
+	t.Run("SaveInvoice", func(t *testing.T) {
+		e := newEnv(t)
+		e.repo.saveErr = fmt.Errorf("save invoice: %w", &repositories.DuplicateInvoiceError{ExistingID: "inv-x"})
+		inv := validInvoice()
+		inv.IdempotencyKey = ""
+		_, err := e.svc.Register(context.Background(), actor, condoA, inv)
+		var dup *DuplicateInvoiceError
+		if !errors.As(err, &dup) || dup.ExistingID != "inv-x" {
+			t.Fatalf("want DuplicateInvoiceError{inv-x}, got %v", err)
+		}
+		if len(e.audit.events) != 0 {
+			t.Error("a duplicate must not audit")
+		}
+		if e.repo.keyLookups != 0 {
+			t.Errorf("key lookups = %d, want none without a key", e.repo.keyLookups)
+		}
+	})
 }
 
 func TestDuplicateInvoiceFromSaveIsMapped(t *testing.T) {
