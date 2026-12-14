@@ -80,6 +80,15 @@ test:
 	go test ./...
 
 lint:
+	@files=$$(git ls-files '*.go') || exit 1; \
+	if [ -n "$$files" ]; then \
+		unformatted=$$(gofmt -l $$files) || exit 1; \
+		if [ -n "$$unformatted" ]; then \
+			echo "gofmt needed (run gofmt -w on these files):"; \
+			echo "$$unformatted"; \
+			exit 1; \
+		fi; \
+	fi
 	go vet ./...
 
 check:

@@ -28,8 +28,9 @@ type fakeRepo struct {
 	saveErr     error
 	attachErr   error
 	saveCalls   int
-	keyMisses   int // the next N FindByIdempotencyKey calls miss
-	keyLookups  int // FindByIdempotencyKey calls made
+	keyMisses   int   // the next N FindByIdempotencyKey calls miss
+	keyLookups  int   // FindByIdempotencyKey calls made
+	keyErr      error // returned by every FindByIdempotencyKey call after the first
 	lastSaved   domain.Invoice
 	lastUpdated domain.Invoice
 }
@@ -125,6 +126,9 @@ func (f *fakeRepo) List(context.Context, string, domain.ListFilter) (domain.List
 }
 func (f *fakeRepo) FindByIdempotencyKey(_ context.Context, condo, key string) (string, error) {
 	f.keyLookups++
+	if f.keyErr != nil && f.keyLookups > 1 {
+		return "", f.keyErr
+	}
 	if f.keyMisses > 0 { // simulates a concurrent commit landing after the first lookup
 		f.keyMisses--
 		return "", repositories.ErrNotFound
@@ -583,6 +587,46 @@ func TestIdempotentReplayWhenSaveReportsDuplicateDocument(t *testing.T) {
 	}
 	if len(e.audit.events) != 0 {
 		t.Error("no audit for an idempotent replay")
+	}
+}
+
+var errKeyLookup = errors.New("key lookup failed")
+
+// The re-lookup after a duplicate fails: the infrastructure error wins over
+// the duplicate (checkDuplicate path).
+func TestReplayLookupFailureAfterCheckDuplicateIsPropagated(t *testing.T) {
+	e := newEnv(t)
+	e.registered(t)
+	auditsBefore, savesBefore := len(e.audit.events), e.repo.saveCalls
+	e.repo.keyLookups = 0
+	e.repo.keyMisses = 1
+	e.repo.keyErr = errKeyLookup
+	_, err := e.svc.Register(context.Background(), actor, condoA, validInvoice())
+	if !errors.Is(err, errKeyLookup) {
+		t.Fatalf("err = %v, want the lookup error", err)
+	}
+	if _, ok := errors.AsType[*DuplicateInvoiceError](err); ok {
+		t.Error("lookup failure must not surface as a duplicate")
+	}
+	if e.repo.saveCalls != savesBefore || len(e.audit.events) != auditsBefore {
+		t.Error("must not save or audit")
+	}
+}
+
+// Same on the SaveInvoice path.
+func TestReplayLookupFailureAfterSaveDuplicateIsPropagated(t *testing.T) {
+	e := newEnv(t)
+	e.repo.keyErr = errKeyLookup
+	e.repo.saveErr = fmt.Errorf("save invoice: %w", &repositories.DuplicateInvoiceError{ExistingID: "inv-x"})
+	_, err := e.svc.Register(context.Background(), actor, condoA, validInvoice())
+	if !errors.Is(err, errKeyLookup) {
+		t.Fatalf("err = %v, want the lookup error", err)
+	}
+	if _, ok := errors.AsType[*DuplicateInvoiceError](err); ok {
+		t.Error("lookup failure must not surface as a duplicate")
+	}
+	if len(e.audit.events) != 0 {
+		t.Error("no audit when the save fails")
 	}
 }
 

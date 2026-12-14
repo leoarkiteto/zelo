@@ -201,7 +201,9 @@ func (s *InvoiceService) Register(
 // committed the invoice after the first key lookup missed; the duplicate is
 // then that very invoice, so the key is looked up again and the existing
 // invoice is returned as an idempotent replay (FR-24). Any other error, or a
-// key that is still unknown, is returned unchanged.
+// key that is still unknown (repositories.ErrNotFound), is returned unchanged.
+// A failure of the lookup itself is returned instead of the duplicate, so an
+// infrastructure error is not reported as a duplicate invoice.
 func (s *InvoiceService) replayOnDuplicate(
 	ctx context.Context,
 	condoID, key string,
@@ -211,8 +213,11 @@ func (s *InvoiceService) replayOnDuplicate(
 		return SaveResult{}, err
 	}
 	id, ferr := s.Invoices.FindByIdempotencyKey(ctx, condoID, key)
-	if ferr != nil {
+	if errors.Is(ferr, repositories.ErrNotFound) {
 		return SaveResult{}, err
+	}
+	if ferr != nil {
+		return SaveResult{}, fmt.Errorf("find invoice by idempotency key: %w", ferr)
 	}
 	return SaveResult{ID: id, Existing: true}, nil
 }
