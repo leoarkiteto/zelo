@@ -60,7 +60,13 @@ func TestProfileToggleFlagsAndAccessibility(t *testing.T) {
 		t.Errorf("each language option must carry its own hx-post (htmx 2.x), got %d",
 			strings.Count(body, `hx-post="/profile/language"`))
 	}
-	if strings.Count(body, `hx-target="#app-shell"`) != 3 || strings.Count(body, `hx-swap="outerHTML"`) != 3 {
+	if strings.Count(body, `hx-target="#app-shell"`) != 3 || strings.Count(body, `hx-swap="outerHTML settle:0"`) != 3 {
 		t.Errorf("each language option must carry hx-target and hx-swap for the shell swap")
+	}
+	// settle:0ms is load-bearing: with htmx's default settle delay the swapped-in
+	// radios are first inserted with the old attributes and the new ones are
+	// applied afterwards, which leaves no radio with its checked property set.
+	if strings.Count(body, `settle:0`) != 3 {
+		t.Errorf("each language option must disable htmx attribute settling")
 	}
 }

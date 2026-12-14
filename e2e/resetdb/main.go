@@ -28,10 +28,8 @@ import (
 )
 
 const (
-	defaultDatabaseURL = "postgres://zelo:zelo@localhost:5432/zelo_e2e?sslmode=disable"
-	defaultRedisURL    = "redis://localhost:6379/15"
-	dbNameSuffix       = "_e2e"
-	adminDatabase      = "postgres"
+	dbNameSuffix  = "_e2e"
+	adminDatabase = "postgres"
 	// maxDBNameLen is PostgreSQL's identifier limit (NAMEDATALEN-1): longer
 	// names are silently truncated, which could drop the "_e2e" suffix.
 	maxDBNameLen   = 63
@@ -48,8 +46,14 @@ func main() {
 }
 
 func run() error {
-	dbURL := getEnv("E2E_DATABASE_URL", defaultDatabaseURL)
-	redisURL := getEnv("E2E_REDIS_URL", defaultRedisURL)
+	dbURL, err := requireEnv("E2E_DATABASE_URL")
+	if err != nil {
+		return err
+	}
+	redisURL, err := requireEnv("E2E_REDIS_URL")
+	if err != nil {
+		return err
+	}
 
 	// Validate both targets before touching either, so a refusal is never partial.
 	pg, dbName, err := parseDatabaseURL(dbURL)
@@ -143,7 +147,7 @@ func parseRedisURL(raw string) (*redis.Options, error) {
 	if strings.Trim(u.Path, "/") == "" || opts.DB == 0 {
 		return nil, errors.New(
 			"refusing to flush Redis: the logical database must be given explicitly and must not be DB 0, " +
-				"which the dev server uses (for example redis://localhost:6379/15)")
+				"which the dev server uses (for example redis://localhost:6379/<n> with n > 0)")
 	}
 	return opts, nil
 }
@@ -183,9 +187,12 @@ func flushRedis(ctx context.Context, opts *redis.Options) error {
 	return nil
 }
 
-func getEnv(key, fallback string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
+// requireEnv returns the variable's value. The Makefile is the single source of
+// the e2e defaults, so there is no fallback here.
+func requireEnv(key string) (string, error) {
+	v := os.Getenv(key)
+	if v == "" {
+		return "", fmt.Errorf("%s is not set: run through make e2e", key)
 	}
-	return fallback
+	return v, nil
 }

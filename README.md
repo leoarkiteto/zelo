@@ -79,8 +79,11 @@ It is Node tooling only (see [ADR 0006](docs/adr/0006-e2e-com-playwright-em-node
   must end in `_e2e`, be a plain lowercase identifier of at most 63 bytes, and
   the URL must not carry both keys. It also refuses Redis DB 0. These rules
   have unit tests (`go test ./e2e/resetdb/...`, part of `make test`).
-  Override with `E2E_DATABASE_URL` / `E2E_REDIS_URL`, but never point them at
-  the dev database `zelo` or Redis DB 0.
+  The Makefile is the single source of the e2e defaults (database URL, Redis
+  URL, port); `resetdb`, `playwright.config.ts` and `e2e/fixtures` read them
+  from the environment and fail with "run through make e2e" when missing.
+  Override with `E2E_DATABASE_URL` / `E2E_REDIS_URL` / `E2E_PORT`, but never
+  point the first two at the dev database `zelo` or Redis DB 0.
 - **Guard:** specs import from `e2e/fixtures`; any test with console errors,
   page errors, CSP violations or undeclared HTTP responses >= 400 fails unless
   it declares them with `allowedHttpErrors` / `allowedConsoleErrors` (declare

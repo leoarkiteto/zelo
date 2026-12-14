@@ -101,7 +101,11 @@ tickets, roles/invitations, profile, i18n). Module path:
     must end in `_e2e`, be a plain lowercase identifier of at most 63 bytes, and
     the URL must not carry both keys. It also refuses Redis DB 0. The rules have
     unit tests (`go test ./e2e/resetdb/...`, part of `make test`).
-    Override with `E2E_DATABASE_URL` / `E2E_REDIS_URL`.
+    The Makefile is the single source of the e2e defaults (database URL, Redis
+    URL, port) and exports them; `resetdb`, `playwright.config.ts` and
+    `e2e/fixtures` read them from the environment and fail with "run through
+    make e2e" when missing. Override with `E2E_DATABASE_URL` /
+    `E2E_REDIS_URL` / `E2E_PORT`.
   - **Roles:** `e2e/auth.setup.ts` logs in once per role and stores the session
     in `e2e/.auth/`: `syndic` (`syndic@example.com`), owner `carla.pereira`,
     tenant `julia.rocha`. `ana.costa` is reserved for the language spec

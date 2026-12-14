@@ -16,7 +16,7 @@ test('changing the finance period swaps only the overview panel, in place', asyn
   await expect(overview).toBeVisible();
 
   // Pick a period the panel is not showing: the seeded history has settlement years.
-  const options = await period.locator('option').evaluateAll((els) =>
+  const options = await period.getByRole('option').evaluateAll((els) =>
     els.map((el) => ({ value: (el as HTMLOptionElement).value, selected: (el as HTMLOptionElement).selected })),
   );
   const target = options.find((o) => o.value !== '' && !o.selected);

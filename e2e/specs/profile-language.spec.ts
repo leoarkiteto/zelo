@@ -64,12 +64,8 @@ test('switching language updates the UI in place and persists across sign-out an
     await expect(page.getByRole('heading', { level: 2, name: 'Idioma da interface' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Painel' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
-    // The swapped-in radio carries the `checked` attribute (the server's state).
-    // Its `checked` property is not asserted here: after an in-place swap to
-    // Português no radio is checked in the DOM (see the report), while the
-    // freshly loaded page after sign-in below is asserted with toBeChecked.
-    await expect(page.getByRole('radio', { name: PORTUGUESE_BR })).toHaveAttribute('checked', '');
-    await expect(page.getByRole('radio', { name: ENGLISH })).not.toHaveAttribute('checked', /.*/);
+    await expect(page.getByRole('radio', { name: PORTUGUESE_BR })).toBeChecked();
+    await expect(page.getByRole('radio', { name: ENGLISH })).not.toBeChecked();
     await expect(page.getByRole('heading', { level: 1, name: 'Profile' })).toHaveCount(0);
     expect(page.url()).toBe(urlBefore);
     expect(await page.evaluate((key) => (window as unknown as Record<string, unknown>)[key], WINDOW_MARKER)).toBe(true);
@@ -95,6 +91,14 @@ test('switching language updates the UI in place and persists across sign-out an
     await expect(page.getByRole('link', { name: 'Dashboard' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     await expect(page.getByRole('radio', { name: ENGLISH })).toBeChecked();
+    await expect(page.getByRole('radio', { name: PORTUGUESE_BR })).not.toBeChecked();
+    expect(await page.evaluate((key) => (window as unknown as Record<string, unknown>)[key], WINDOW_MARKER)).toBe(true);
+
+    // The same language coming back: Português again, in place, is checked.
+    await chooseLanguage(page, PORTUGUESE_BR_LABEL);
+    await expect(page.getByRole('heading', { level: 1, name: 'Perfil' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: PORTUGUESE_BR })).toBeChecked();
+    await expect(page.getByRole('radio', { name: ENGLISH })).not.toBeChecked();
     expect(await page.evaluate((key) => (window as unknown as Record<string, unknown>)[key], WINDOW_MARKER)).toBe(true);
   } finally {
     // Leave the reserved user in English even when an assertion above failed.

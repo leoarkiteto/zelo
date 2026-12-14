@@ -1,4 +1,5 @@
 import * as path from 'node:path';
+import { requireEnv } from './env';
 
 export type Role = 'syndic' | 'owner' | 'tenant';
 
@@ -20,5 +21,5 @@ export const STORAGE: Record<Role, string> = {
   tenant: path.resolve(__dirname, '../.auth/tenant.json'),
 };
 
-/** Where `make e2e` serves the app (HTTP_ADDR=:8090). */
-export const BASE_URL = 'http://localhost:8090';
+/** Where `make e2e` serves the app; the Makefile exports it as E2E_BASE_URL. */
+export const BASE_URL = requireEnv('E2E_BASE_URL');

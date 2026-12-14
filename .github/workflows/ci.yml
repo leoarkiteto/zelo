@@ -52,8 +52,12 @@ jobs:
       - name: Build Tailwind CSS
         run: make tailwind
 
+      # `git diff` ignores untracked files, so use `git status --porcelain`:
+      # it lists modified and untracked paths alike.
       - name: Generated files are up to date
-        run: git diff --exit-code
+        run: |
+          git status --porcelain
+          test -z "$(git status --porcelain)"
 
   # Go integration suite against real PostgreSQL and Redis. The tests create
   # per-package databases (CREATE DATABASE), which the zelo role can do because
@@ -99,8 +103,9 @@ jobs:
         run: go test -count=1 ./tests/...
 
   # Browser end-to-end suite (Playwright). `make e2e` installs Chromium
-  # (with OS dependencies when CI is set), recreates the zelo_e2e database and
-  # Redis DB 15, migrates, seeds, builds bin/web and runs the tests.
+  # (with OS dependencies when CI is set), recreates the e2e database and Redis
+  # DB, migrates, seeds, builds bin/web and runs the tests. The database, Redis
+  # and port defaults live in the Makefile only.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -129,8 +134,6 @@ jobs:
           --health-retries 5
     env:
       CI: "true"
-      E2E_DATABASE_URL: postgres://zelo:zelo@localhost:5432/zelo_e2e?sslmode=disable
-      E2E_REDIS_URL: redis://localhost:6379/15
     steps:
       - uses: actions/checkout@v7
 

@@ -63,7 +63,7 @@ func checkedAttr(selected bool) templ.Attributes {
 // which htmx includes in the request.
 templ languageOption(data ProfilePageData, value string, flag string, label string) {
 	<label for={ "language-" + value } class={ "flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 transition-colors", templ.KV("border-steel-400 bg-steel-50", optionSelected(data, value)), templ.KV("border-chrome-200 hover:border-steel-300", !optionSelected(data, value)) }>
-		<input id={ "language-" + value } type="radio" name="language" value={ value } { checkedAttr(optionSelected(data, value))... } hx-trigger="change" hx-post="/profile/language" hx-target="#app-shell" hx-swap="outerHTML" class="peer sr-only"/>
+		<input id={ "language-" + value } type="radio" name="language" value={ value } { checkedAttr(optionSelected(data, value))... } hx-trigger="change" hx-post="/profile/language" hx-target="#app-shell" hx-swap="outerHTML settle:0" class="peer sr-only"/>
 		<span aria-hidden="true" class="text-2xl leading-none">{ flag }</span>
 		<span class="text-sm font-medium text-ink-800">{ label }</span>
 		<span class={ "ml-auto text-sm font-semibold", templ.KV("text-steel-600", optionSelected(data, value)), templ.KV("text-transparent", !optionSelected(data, value)) }>✓</span>

@@ -32,7 +32,6 @@ func TestParseDatabaseURL(t *testing.T) {
 	}{
 		{name: "dev database is refused", url: base + "zelo" + sslOff, wantErr: `must end in "_e2e"`},
 		{name: "e2e database is accepted", url: base + "zelo_e2e" + sslOff, want: "zelo_e2e"},
-		{name: "default URL is accepted", url: defaultDatabaseURL, want: "zelo_e2e"},
 		{name: "postgresql scheme is accepted", url: "postgresql://zelo:zelo@localhost/zelo_e2e", want: "zelo_e2e"},
 		{name: "dbname query key overriding the path is refused", url: base + "zelo_e2e" + sslOff + "&dbname=zelo", wantErr: `must end in "_e2e"`},
 		{name: "database query key overriding the path is refused", url: base + "zelo_e2e" + sslOff + "&database=zelo", wantErr: `must end in "_e2e"`},
@@ -104,6 +103,34 @@ func TestParseDatabaseURLChecksEnvironmentFallback(t *testing.T) {
 	}
 }
 
+// The defaults live in the Makefile only: without the variables resetdb must
+// refuse to run, and say how to run it.
+func TestRunRequiresEnvironment(t *testing.T) {
+	isolatePGEnv(t)
+	const db = "postgres://zelo:zelo@localhost:5432/zelo_e2e?sslmode=disable"
+
+	tests := []struct {
+		name    string
+		dbURL   string
+		redis   string
+		wantErr string
+	}{
+		{name: "both unset", wantErr: "E2E_DATABASE_URL is not set: run through make e2e"},
+		{name: "database URL unset", redis: "redis://h:6379/15", wantErr: "E2E_DATABASE_URL is not set: run through make e2e"},
+		{name: "Redis URL unset", dbURL: db, wantErr: "E2E_REDIS_URL is not set: run through make e2e"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("E2E_DATABASE_URL", tc.dbURL)
+			t.Setenv("E2E_REDIS_URL", tc.redis)
+			err := run()
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("run() error = %v; want it to contain %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
 func TestParseRedisURL(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -116,7 +143,6 @@ func TestParseRedisURL(t *testing.T) {
 		{name: "explicit DB 0 is refused", url: "redis://h:6379/0", wantErr: "DB 0"},
 		{name: "db query key overriding the path to 0 is refused", url: "redis://h:6379/15?db=0", wantErr: "DB 0"},
 		{name: "DB 15 is accepted", url: "redis://h:6379/15", wantDB: 15},
-		{name: "default URL is accepted", url: defaultRedisURL, wantDB: 15},
 		{name: "db query key overriding the path to another non-zero DB is honoured", url: "redis://h:6379/15?db=14", wantDB: 14},
 		{name: "unparseable URL is refused", url: "http://h:6379/15", wantErr: "not a valid Redis URL"},
 	}
