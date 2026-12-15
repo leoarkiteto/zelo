@@ -48,10 +48,6 @@ func RenderError(w http.ResponseWriter, r *http.Request, status int, message str
 	}))
 }
 
-// anonCSRFCookieName is the double-submit CSRF cookie used by public forms.
-// It must match the name the CSRF middleware checks.
-const anonCSRFCookieName = "zelo_csrf"
-
 // SetAnonymousCSRF returns the token to embed in a public form. If the request
 // already carries a well-formed zelo_csrf cookie it is reused and no cookie is
 // set; otherwise a new double-submit CSRF cookie is issued.
@@ -64,7 +60,7 @@ func SetAnonymousCSRF(w http.ResponseWriter, r *http.Request) string {
 		return ""
 	}
 	http.SetCookie(w, &http.Cookie{
-		Name:     anonCSRFCookieName,
+		Name:     middleware.AnonCSRFCookie,
 		Value:    tok,
 		Path:     "/",
 		HttpOnly: true,
@@ -85,7 +81,7 @@ func CurrentSession(r *http.Request) *model.Session {
 
 // AnonymousCSRFValue returns the zelo_csrf cookie value from the request.
 func AnonymousCSRFValue(r *http.Request) string {
-	c, err := r.Cookie(anonCSRFCookieName)
+	c, err := r.Cookie(middleware.AnonCSRFCookie)
 	if err != nil {
 		return ""
 	}
