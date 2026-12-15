@@ -1,6 +1,8 @@
 {
   "schemaVersion": 1,
-  "specification": { "provider": "local" },
+  "specification": {
+    "provider": "local"
+  },
   "validation": {
     "commands": {
       "format": "gofmt -w {file}",
@@ -11,6 +13,10 @@
     }
   },
   "verification": {
-    "secretNames": ["TEST_USER_EMAIL", "TEST_USER_PASSWORD"]
+    "secretNames": [
+      "TEST_USER_EMAIL",
+      "TEST_USER_PASSWORD"
+    ],
+    "baseUrl": "http://localhost:8080"
   }
 }
