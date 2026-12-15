@@ -44,7 +44,7 @@ func CSRF(sr SessionReader) func(http.Handler) http.Handler {
 				var valid bool
 				if err == nil {
 					valid = security.ValidateCSRF(submitted, sess.CSRFToken)
-				} else if c, cerr := r.Cookie(anonCSRFCookie); cerr == nil {
+				} else if c, cerr := r.Cookie(AnonCSRFCookie); cerr == nil {
 					valid = security.ValidateCSRF(submitted, c.Value)
 				}
 				if !valid {
@@ -57,5 +57,6 @@ func CSRF(sr SessionReader) func(http.Handler) http.Handler {
 	}
 }
 
-// anonCSRFCookie is the double-submit CSRF cookie used on public pages.
-const anonCSRFCookie = "zelo_csrf"
+// AnonCSRFCookie is the name of the double-submit CSRF cookie used on public
+// pages. It is the single declaration: httpx sets and reads the cookie with it.
+const AnonCSRFCookie = "zelo_csrf"
