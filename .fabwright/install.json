@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "kitVersion": "0.11.1-beta",
+  "kitVersion": "0.13.0-beta",
   "installedAt": "2026-11-14T13:47:48.283Z",
-  "updatedAt": "2026-12-13T01:40:52.979Z",
+  "updatedAt": "2026-12-15T18:26:51.603Z",
   "entries": [
     {
       "path": ".fabwright/config.json",
@@ -15,22 +15,6 @@
       "component": "gitignore-block",
       "ownership": "block",
       "sha256": "a5ebdcd36ae06b21382dbec2357ad049813e5f57b05db74b2a84f68b32adbf6b"
-    },
-    {
-      "path": ".claude/settings.local.json",
-      "component": "settings-permissions",
-      "ownership": "entries",
-      "sha256": "4fdcd40095c430ec29e7fdb2ee33df6c59bcf7d987c86f00d38cbcc38028b66c",
-      "addedEntries": [
-        "deny:Read(./.env)",
-        "deny:Read(./.env.*)",
-        "deny:Read(./**/*.pem)",
-        "deny:Read(./**/*.key)",
-        "deny:Read(./**/secrets/**)",
-        "deny:Bash(git push *)",
-        "allow:Bash(fabwright-state *)",
-        "allow:Edit(/.fabwright/**)"
-      ]
     },
     {
       "path": ".claude/rules/fabwright-workflow.md",
@@ -52,6 +36,23 @@
       "component": "claude-md-block",
       "ownership": "block",
       "sha256": "eb1b3ac1e1d2485dc62f94a5c886c8155eaf5fad1c54da59a4d56191859aec75"
+    },
+    {
+      "path": ".claude/settings.local.json",
+      "component": "settings-permissions",
+      "ownership": "entries",
+      "sha256": "fad727d556b2b2ac0149bb6907fd5b20aa33bce134cf8ee074e7e378450b73ee",
+      "addedEntries": [
+        "deny:Read(./.env)",
+        "deny:Read(./.env.*)",
+        "deny:Read(./**/*.pem)",
+        "deny:Read(./**/*.key)",
+        "deny:Read(./**/secrets/**)",
+        "deny:Bash(git push *)",
+        "allow:Bash(fabwright-state *)",
+        "allow:Edit(/.fabwright/**)",
+        "ask:Bash(fabwright-state deliver *--approve*)"
+      ]
     }
   ]
 }
