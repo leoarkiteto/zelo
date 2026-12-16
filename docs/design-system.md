@@ -149,4 +149,6 @@ used to build the committed `web/static/css/output.css`. Rebuild with
 Content sources: Tailwind v4 auto-detects source files (including `.templ`)
 from the project root, so no `content` config is needed. `assets/css/input.css`
 only adds two `@source not` exclusions, for `e2e/` and `docs/`, so test strings
-and example class names in Markdown never add rules to the production CSS.
+and the class names shown in `docs/` never add rules to the production CSS.
+Other Markdown files (`README.md`, `CLAUDE.md`, `specs/`) are still scanned:
+run `make tailwind` after writing class names in them.
