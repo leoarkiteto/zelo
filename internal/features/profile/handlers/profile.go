@@ -7,6 +7,7 @@ import (
 	"github.com/leoarkiteto/zelo/internal/shared/httpx"
 	"github.com/leoarkiteto/zelo/internal/shared/i18n"
 	organisms "github.com/leoarkiteto/zelo/internal/shared/templates/organisms"
+	"github.com/leoarkiteto/zelo/internal/shared/theme"
 )
 
 // profileGET renders the profile page containing the language toggle.
@@ -26,6 +27,29 @@ func (h *Handler) profileGET(w http.ResponseWriter, r *http.Request) {
 		Shell:           shell,
 		CurrentLanguage: prof.Language,
 	}))
+}
+
+// themeCookieMaxAge is the lifetime of the theme cookie: one year.
+const themeCookieMaxAge = 365 * 24 * 60 * 60
+
+// profileThemePOST stores the chosen theme in a browser cookie and redirects
+// back to /profile. It is a plain form post; the redirect target is fixed.
+func (h *Handler) profileThemePOST(w http.ResponseWriter, r *http.Request) {
+	t := theme.Theme(r.FormValue("theme"))
+	if !t.Valid() {
+		httpx.RenderError(w, r, http.StatusBadRequest, i18n.T(i18n.LanguageFrom(r.Context()), "profile.error.invalid_theme"))
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     theme.CookieName,
+		Value:    string(t),
+		Path:     "/",
+		MaxAge:   themeCookieMaxAge,
+		HttpOnly: true,
+		Secure:   h.deps.SecureCookies,
+		SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, "/profile", http.StatusSeeOther)
 }
 
 // profileLanguagePOST persists the chosen language. HTMX requests receive the

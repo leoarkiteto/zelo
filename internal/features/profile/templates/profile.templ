@@ -1,9 +1,12 @@
 package templates
 
 import (
+	"strconv"
+
 	organisms "github.com/leoarkiteto/zelo/internal/shared/templates/organisms"
 
 	"github.com/leoarkiteto/zelo/internal/shared/i18n"
+	"github.com/leoarkiteto/zelo/internal/shared/theme"
 )
 
 // ProfilePageData carries the profile page content.
@@ -34,6 +37,20 @@ templ ProfileBody(data ProfilePageData) {
 						</div>
 					</fieldset>
 					<p class="text-xs text-ink-500">{ i18n.T(data.Shell.Locale, "profile.language_hint") }</p>
+				</form>
+			</section>
+			<section class="mt-8">
+				<h2 class="mb-3 text-lg font-bold text-ink-900">{ i18n.T(data.Shell.Locale, "profile.theme_heading") }</h2>
+				// Plain form post on purpose: the theme lives on <html>, outside the
+				// #app-shell that htmx swaps, so the whole page reloads.
+				<form method="POST" action="/profile/theme" class="space-y-4">
+					<input type="hidden" name="csrf_token" value={ data.Shell.CSRF }/>
+					<div role="group" aria-label={ i18n.T(data.Shell.Locale, "profile.theme_heading") } class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+						@themeOption(theme.Light, i18n.T(data.Shell.Locale, "profile.theme_light"))
+						@themeOption(theme.Dark, i18n.T(data.Shell.Locale, "profile.theme_dark"))
+						@themeOption(theme.System, i18n.T(data.Shell.Locale, "profile.theme_system"))
+					</div>
+					<p class="text-xs text-ink-500">{ i18n.T(data.Shell.Locale, "profile.theme_hint") }</p>
 				</form>
 			</section>
 		</div>
@@ -68,4 +85,15 @@ templ languageOption(data ProfilePageData, value string, flag string, label stri
 		<span class="text-sm font-medium text-ink-800">{ label }</span>
 		<span class={ "ml-auto text-sm font-semibold", templ.KV("text-steel-600", optionSelected(data, value)), templ.KV("text-transparent", !optionSelected(data, value)) }>✓</span>
 	</label>
+}
+
+// themeOption renders one submit button of the Appearance form. The current
+// choice is exposed with aria-pressed and gets the same treatment as the
+// selected language option; the check mark is hidden from assistive
+// technology so the accessible name is just the label.
+templ themeOption(value theme.Theme, label string) {
+	<button type="submit" name="theme" value={ string(value) } aria-pressed={ strconv.FormatBool(theme.From(ctx) == value) } class={ "flex w-full cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors", templ.KV("border-steel-400 bg-steel-50", theme.From(ctx) == value), templ.KV("border-chrome-200 hover:border-steel-300", theme.From(ctx) != value) }>
+		<span class="text-sm font-medium text-ink-800">{ label }</span>
+		<span aria-hidden="true" class={ "ml-auto text-sm font-semibold", templ.KV("text-steel-600", theme.From(ctx) == value), templ.KV("text-transparent", theme.From(ctx) != value) }>✓</span>
+	</button>
 }

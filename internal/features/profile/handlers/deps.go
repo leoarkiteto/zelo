@@ -21,6 +21,8 @@ type Deps struct {
 	Logger  *slog.Logger
 	Roles   middleware.RoleChecker
 	Profile Profile
+	// SecureCookies marks the theme cookie Secure (set in production).
+	SecureCookies bool
 }
 
 // Handler bundles dependencies for profile handler methods.

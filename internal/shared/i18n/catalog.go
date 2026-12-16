@@ -87,6 +87,12 @@ var enMessages = map[MessageKey]string{
 	"profile.error.invalid_language": "Invalid language selection.",
 	"profile.error.load_failed":      "Could not load your profile.",
 	"profile.error.save_failed":      "Could not save your language preference.",
+	"profile.theme_heading":          "Appearance",
+	"profile.theme_hint":             "Your choice is saved in this browser. System follows your device's setting.",
+	"profile.theme_light":            "Light",
+	"profile.theme_dark":             "Dark",
+	"profile.theme_system":           "System",
+	"profile.error.invalid_theme":    "Invalid theme selection.",
 
 	// Auth pages (pre-login, always English in v1)
 	"auth.sign_in":               "Sign in",
@@ -496,6 +502,12 @@ var ptbrMessages = map[MessageKey]string{
 	"profile.error.invalid_language": "Seleção de idioma inválida.",
 	"profile.error.load_failed":      "Não foi possível carregar seu perfil.",
 	"profile.error.save_failed":      "Não foi possível salvar sua preferência de idioma.",
+	"profile.theme_heading":          "Aparência",
+	"profile.theme_hint":             "Sua escolha é salva neste navegador. Sistema segue a configuração do seu dispositivo.",
+	"profile.theme_light":            "Claro",
+	"profile.theme_dark":             "Escuro",
+	"profile.theme_system":           "Sistema",
+	"profile.error.invalid_theme":    "Seleção de tema inválida.",
 
 	// Auth pages (pre-login, always English in v1)
 	"auth.sign_in":               "Entrar",
