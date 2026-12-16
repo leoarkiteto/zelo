@@ -253,6 +253,7 @@ func composeApp(t *testing.T, db *sql.DB, redisClient *redis.Client) http.Handle
 	root = middleware.Logging(logger)(root)
 	root = middleware.SecurityHeaders(root)
 	root = middleware.WithLocale(root)
+	root = middleware.WithTheme(root)
 	root = middleware.WithCurrency(condominiums)(root)
 	root = middleware.WithUser(sessMgr, users)(root)
 	root = middleware.CSRF(sessMgr)(root)

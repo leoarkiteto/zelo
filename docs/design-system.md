@@ -9,21 +9,52 @@ screenshots (verified by OCR + pixel sampling).
 Defined as Tailwind v4 theme tokens (`@theme` in `assets/css/input.css`) and
 exposed as Tailwind color scales.
 
-| Token | Hex | Usage |
-|---|---|---|
-| `chrome-700` | `#3A4B56` | Topbar background (dark slate) |
-| `chrome-500` | `#5E6B76` | Avatar background, muted chrome accents |
-| `chrome-100` | `#E3E7EA` | Sidebar background |
-| `chrome-200` | `#D0D6DA` | Borders, table dividers |
-| `canvas` | `#EEEFEF` | Default page background |
-| `canvas-blue` | `#F2F9FB` | Blue-tinted canvas (dashboard hero) |
-| `steel-500` | `#4090C0` | Primary accent — buttons, links, focus rings |
-| `steel-50/100` | `#F0F6FA` / `#DCEAF4` | Info badges, icon bubbles, hover tints |
-| `ink-900` | `#0B1B2B` | Headings / primary text (navy) |
-| `ink-500` | `#55677A` | Muted / secondary text |
+Every colour token is a `light-dark(light, dark)` pair, so it follows the
+theme the user picked (light, dark or system). Always use a token, never a
+fixed colour such as `bg-white`. See
+[`tema-claro-escuro.md`](tema-claro-escuro.md) (Portuguese) for how the theme
+works and how to add a token.
 
-Status colors use the Tailwind defaults: `green` (approved/used/success),
-`amber` (pending/in-process), `red` (rejected/revoked/error).
+| Token | Light | Dark | Usage |
+|---|---|---|---|
+| `chrome-700` | `#3A4B56` | `#CCD4DA` | Topbar background (the topbar stays in the light values, see below) |
+| `chrome-500` | `#5E6B76` | `#9AA7B1` | Avatar background, muted chrome accents |
+| `chrome-100` | `#E3E7EA` | `#1B2A37` | Sidebar background |
+| `chrome-200` | `#D0D6DA` | `#2B3D4C` | Borders, table dividers |
+| `canvas` | `#EEEFEF` | `#0C1620` | Default page background |
+| `canvas-blue` | `#F2F9FB` | `#0E1B27` | Blue-tinted canvas (dashboard hero) |
+| `surface` | `#FFFFFF` | `#14212D` | Cards, inputs, buttons, pagination controls |
+| `steel-500` | `#4090C0` | `#5AA5D2` | Primary accent: links, focus rings, outlines |
+| `steel-50/100` | `#F0F6FA` / `#DCEAF4` | `#162E40` / `#1A3A50` | Info badges, icon bubbles, hover tints |
+| `accent` | `#4090C0` | `#2A6A94` | Solid fill under white text: primary button, logo, stepper |
+| `accent-hover` | `#347CA8` | `#235A7E` | Hover state of `accent` |
+| `scrim` | `#001020` | `#000A14` | Veil behind the mobile navigation; dark in both themes |
+| `ink-900` | `#0B1B2B` | `#E8EEF3` | Headings / primary text (navy in light) |
+| `ink-500` | `#55677A` | `#9BB0C0` | Muted / secondary text |
+
+The other steps of the `steel`, `chrome` and `ink` scales follow the same
+pattern; their pairs are in `assets/css/input.css`.
+
+`accent` and `steel-500` start with the same light value but differ in the
+dark theme: `steel` gets lighter to stay readable on dark surfaces, which
+would leave white text with too little contrast, so any solid fill carrying
+white text uses `accent` (dark value contrast >= 4.5; in light the two are
+identical).
+
+The `ink`, `chrome` and `steel` scales invert in the dark theme (`ink-950` is
+near-black in light and near-white in dark). Outside `.topbar`, never put
+`text-white` on a fill from these scales: use `text-surface` on an inverted
+fill (as `.page-link-current` does), or `accent` for a fill with white text.
+
+Status colors use the Tailwind `green` (approved/used/success), `amber`
+(pending/in-process) and `red` (rejected/revoked/error) scales, but the shades
+the app uses (`red` 50/100/200/500/600/700/900, `green` 50/100/200/500/700/800,
+`amber` 50/100/700) are redefined in `@theme` as light-dark pairs. The light
+value is the Tailwind default; the dark value is tuned for dark surfaces.
+
+The topbar is dark in both themes: `.topbar` sets `color-scheme: light`, so
+the tokens inside it keep their light values. Printing is always light
+(`@media print` forces `color-scheme: light`).
 
 ## Layout
 
@@ -43,9 +74,9 @@ Status colors use the Tailwind defaults: `green` (approved/used/success),
 
 | Class | Purpose |
 |---|---|
-| `.btn`, `.btn-primary`, `.btn-secondary`, `.btn-ghost`, `.btn-outline`, `.btn-danger`, `.btn-sm`, `.btn-block` | Buttons; primary = steel `#4090C0` |
+| `.btn`, `.btn-primary`, `.btn-secondary`, `.btn-ghost`, `.btn-outline`, `.btn-danger`, `.btn-sm`, `.btn-block` | Buttons; primary = `accent` (`#4090C0` in light) |
 | `.page-link`, `.page-link-current`, `.page-link-disabled`, `.page-gap` | Pagination: enabled control or number, current page (`ink-950`, bold, `aria-current`), disabled edge (faded, non-link), ellipsis |
-| `.card`, `.card-pad` | White rounded cards with subtle border/shadow |
+| `.card`, `.card-pad` | Rounded `surface` cards (white in light, dark navy in dark) with subtle border/shadow |
 | `.page-title`, `.page-subtitle`, `.page-head` | Page header block (title + optional action) |
 | `.label`, `.input`, `.select` | Form controls with steel focus ring |
 | `.badge`, `.badge-info`, `.badge-neutral`, `.badge-success`, `.badge-warning`, `.badge-danger` | Status / role pills (leading dot) |
@@ -116,4 +147,6 @@ Tailwind is pinned as a dev dependency (`npm install`), matching the version
 used to build the committed `web/static/css/output.css`. Rebuild with
 `make tailwind`; regenerated `*_templ.go` with `make templ`.
 Content sources: Tailwind v4 auto-detects source files (including `.templ`)
-from the project root, so no `content` config or `@source` directive is needed.
+from the project root, so no `content` config is needed. `assets/css/input.css`
+only adds two `@source not` exclusions, for `e2e/` and `docs/`, so test strings
+and example class names in Markdown never add rules to the production CSS.

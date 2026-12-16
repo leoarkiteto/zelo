@@ -7,6 +7,7 @@ import (
 
 	"github.com/leoarkiteto/zelo/internal/shared/assets"
 	"github.com/leoarkiteto/zelo/internal/shared/i18n"
+	"github.com/leoarkiteto/zelo/internal/shared/theme"
 )
 
 // NavItem is a sidebar navigation entry. An item with Children is a
@@ -36,7 +37,7 @@ type ShellData struct {
 }
 
 templ Layout(title string, locale i18n.Language, shell *ShellData, body templ.Component) {
-	<html lang={ locale }>
+	<html lang={ locale } data-theme={ string(theme.From(ctx)) }>
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
@@ -70,7 +71,7 @@ templ Shell(shell *ShellData, body templ.Component) {
 				@atoms.Icon(atoms.IconProps{Kind: atoms.IconKindMenu, Class: "h-6 w-6"})
 			</label>
 			<a href="/" class="flex items-center gap-2.5">
-				<span class="flex h-9 w-9 items-center justify-center rounded-md bg-steel-500 text-base font-bold text-white">Z</span>
+				<span class="flex h-9 w-9 items-center justify-center rounded-md bg-accent text-base font-bold text-white">Z</span>
 				<span class="leading-tight">
 					<span class="block text-base font-bold tracking-wide">zelo</span>
 					<span class="block text-[10px] font-medium uppercase tracking-widest text-chrome-200">{ i18n.T(shell.Locale, "topbar.brand_subtitle") }</span>
@@ -111,7 +112,7 @@ templ Shell(shell *ShellData, body templ.Component) {
 					</ul>
 				</nav>
 			</aside>
-			<label for="nav-toggle" class="fixed inset-0 z-20 hidden cursor-pointer bg-ink-950/40 peer-checked:block md:hidden"></label>
+			<label for="nav-toggle" class="fixed inset-0 z-20 hidden cursor-pointer bg-scrim/40 peer-checked:block md:hidden"></label>
 			<main class="min-w-0 flex-1">
 				<div class="mx-auto max-w-6xl px-4 py-6 md:px-8 md:py-8">
 					@body

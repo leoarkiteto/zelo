@@ -1,6 +1,8 @@
 package organisms
 
 import (
+	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -10,6 +12,7 @@ import (
 	"github.com/leoarkiteto/zelo/internal/shared/assets"
 	"github.com/leoarkiteto/zelo/internal/shared/i18n"
 	"github.com/leoarkiteto/zelo/internal/shared/templates/testutil"
+	"github.com/leoarkiteto/zelo/internal/shared/theme"
 )
 
 func TestLayoutRendersDocument(t *testing.T) {
@@ -133,6 +136,37 @@ func TestErrorPageRendersStatusAndLink(t *testing.T) {
 	for _, want := range []string{"403", "Access denied.", `href="/"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("ErrorPage is missing %q in %q", want, html)
+		}
+	}
+}
+
+// The theme chosen by the user (carried in the request context) is rendered on
+// <html> as data-theme, with or without the app shell. Without a choice the
+// theme is system.
+func TestLayoutRendersDataTheme(t *testing.T) {
+	shell := &ShellData{
+		User:   &UserView{Email: "syndic@example.com", Initial: "S"},
+		Nav:    []NavItem{{Label: "Painel", Path: "/", Active: true}},
+		CSRF:   "token",
+		Locale: i18n.LanguageEN,
+	}
+	cases := []struct {
+		name  string
+		ctx   context.Context
+		shell *ShellData
+		want  string
+	}{
+		{"dark with shell", theme.WithTheme(context.Background(), theme.Dark), shell, `<html lang="en" data-theme="dark">`},
+		{"light without shell", theme.WithTheme(context.Background(), theme.Light), nil, `<html lang="en" data-theme="light">`},
+		{"unset is system", context.Background(), nil, `<html lang="en" data-theme="system">`},
+	}
+	for _, tc := range cases {
+		var buf bytes.Buffer
+		if err := Layout("T", i18n.LanguageEN, tc.shell, testutil.Component("body")).Render(tc.ctx, &buf); err != nil {
+			t.Fatalf("%s: render: %v", tc.name, err)
+		}
+		if !strings.Contains(buf.String(), tc.want) {
+			t.Errorf("%s: missing %q in %q", tc.name, tc.want, buf.String())
 		}
 	}
 }

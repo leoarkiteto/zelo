@@ -213,6 +213,7 @@ func main() {
 			Users:       users,
 			Preferences: users,
 		},
+		SecureCookies: cfg.IsProduction(),
 	}
 	ticketsDeps := tickethandlers.Deps{
 		Roles: roles,
@@ -247,6 +248,7 @@ func main() {
 	root = middleware.Logging(logger)(root)
 	root = middleware.SecurityHeaders(root)
 	root = middleware.WithLocale(root)
+	root = middleware.WithTheme(root)
 	root = middleware.WithCurrency(condominiums)(root)
 	root = middleware.WithUser(sessMgr, users)(root)
 	root = middleware.CSRF(sessMgr)(root)

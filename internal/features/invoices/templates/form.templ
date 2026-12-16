@@ -194,7 +194,7 @@ templ SupplierSearchResults(d SupplierSearchData) {
 	if len(d.Results) == 0 {
 		<p class="text-sm text-ink-500">{ i18n.T(d.Locale, "invoices.supplier.no_results") }</p>
 	} else {
-		<ul class="divide-y divide-chrome-100 rounded-md border border-chrome-200 bg-white">
+		<ul class="divide-y divide-chrome-100 rounded-md border border-chrome-200 bg-surface">
 			for _, s := range d.Results {
 				<li>
 					<button

@@ -74,7 +74,7 @@ templ rolesBody(data RolesPageData) {
 											<form method="POST" action="/roles/assign" class="flex items-center gap-1.5">
 												<input type="hidden" name="csrf_token" value={ data.CSRF }/>
 												<input type="hidden" name="user_id" value={ u.UserID }/>
-												<select name="role" class="rounded-md border border-chrome-200 bg-white px-2 py-1.5 text-xs text-ink-900 focus:border-steel-500 focus:outline-none" aria-label={ i18n.T(data.Locale, "roles.grant_aria") }>
+												<select name="role" class="rounded-md border border-chrome-200 bg-surface px-2 py-1.5 text-xs text-ink-900 focus:border-steel-500 focus:outline-none" aria-label={ i18n.T(data.Locale, "roles.grant_aria") }>
 													<option value="owner">owner</option>
 													<option value="tenant">tenant</option>
 													<option value="syndic">syndic</option>
@@ -84,7 +84,7 @@ templ rolesBody(data RolesPageData) {
 											<form method="POST" action="/roles/revoke" class="flex items-center gap-1.5">
 												<input type="hidden" name="csrf_token" value={ data.CSRF }/>
 												<input type="hidden" name="user_id" value={ u.UserID }/>
-												<select name="role" class="rounded-md border border-chrome-200 bg-white px-2 py-1.5 text-xs text-ink-900 focus:border-steel-500 focus:outline-none" aria-label={ i18n.T(data.Locale, "roles.revoke_aria") }>
+												<select name="role" class="rounded-md border border-chrome-200 bg-surface px-2 py-1.5 text-xs text-ink-900 focus:border-steel-500 focus:outline-none" aria-label={ i18n.T(data.Locale, "roles.revoke_aria") }>
 													<option value="owner">owner</option>
 													<option value="tenant">tenant</option>
 													<option value="syndic">syndic</option>

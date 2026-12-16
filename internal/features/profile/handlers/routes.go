@@ -13,4 +13,5 @@ func RegisterRoutes(mux *http.ServeMux, deps Deps) {
 
 	mux.Handle("GET /profile", middleware.RequireAuth(http.HandlerFunc(h.profileGET)))
 	mux.Handle("POST /profile/language", middleware.RequireAuth(http.HandlerFunc(h.profileLanguagePOST)))
+	mux.Handle("POST /profile/theme", middleware.RequireAuth(http.HandlerFunc(h.profileThemePOST)))
 }

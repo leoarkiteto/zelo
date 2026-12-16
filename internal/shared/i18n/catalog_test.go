@@ -19,6 +19,8 @@ var requiredMessages = map[string][]MessageKey{
 		"profile.language_hint", "profile.option_en", "profile.option_pt_br", "profile.option_pt_pt",
 		"profile.error.invalid_language", "profile.error.load_failed",
 		"profile.error.save_failed",
+		"profile.theme_heading", "profile.theme_hint", "profile.theme_light",
+		"profile.theme_dark", "profile.theme_system", "profile.error.invalid_theme",
 	},
 	"auth": {
 		"auth.sign_in", "auth.sign_in_title", "auth.welcome_back",

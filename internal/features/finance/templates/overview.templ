@@ -269,11 +269,11 @@ templ balanceChart(d OverviewData) {
 			}
 			for i, p := range c.Points {
 				if p.Negative {
-					<circle cx={ coord(p.X) } cy={ coord(p.Y) } r="4.5" class="fill-red-500 stroke-white" stroke-width="1.5">
+					<circle cx={ coord(p.X) } cy={ coord(p.Y) } r="4.5" class="fill-red-500 stroke-surface" stroke-width="1.5">
 						<title>{ monthLabel(d.Locale, d.Overview.Period, d.Overview.Months[i].Month) + ": " + Money(ctx, d.Locale,p.Cents) }</title>
 					</circle>
 				} else {
-					<circle cx={ coord(p.X) } cy={ coord(p.Y) } r="4.5" class="fill-steel-500 stroke-white" stroke-width="1.5">
+					<circle cx={ coord(p.X) } cy={ coord(p.Y) } r="4.5" class="fill-steel-500 stroke-surface" stroke-width="1.5">
 						<title>{ monthLabel(d.Locale, d.Overview.Period, d.Overview.Months[i].Month) + ": " + Money(ctx, d.Locale,p.Cents) }</title>
 					</circle>
 				}

@@ -161,6 +161,7 @@ It is Node tooling only (see [ADR 0006](docs/adr/0006-e2e-com-playwright-em-node
 - **Alpine.js**: the CSP build (`@alpinejs/csp`, pinned to v3.17.2, served from `web/static/js/alpine-csp.min.js`) is a **ratified exception** to constitution Principle VI, scoped to client-local interaction state that needs no server round trip and that Tailwind CSS cannot express (e.g. the password reveal). Component logic lives in `web/static/js/app.js`, which **must load before** `alpine-csp.min.js`; see `REASONIX.md` for the full constraints.
 - **Templ**: feature templates live in `internal/features/<feature>/templates`; shared layout/error components in `internal/shared/templates`; run `templ generate` and commit the generated `*_templ.go`.
 - **Design system**: tokens and reusable components are documented in [`docs/design-system.md`](docs/design-system.md); the UI follows the reference screenshots in `docs/ui`.
+- **Light and dark theme**: how to choose a theme and how to write theme-aware UI (in Portuguese): [`docs/tema-claro-escuro.md`](docs/tema-claro-escuro.md).
 
 ## New features
 

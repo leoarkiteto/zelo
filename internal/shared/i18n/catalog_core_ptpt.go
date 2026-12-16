@@ -35,6 +35,12 @@ var ptptMessages = map[MessageKey]string{
 	"profile.error.invalid_language": "Seleção de idioma inválida.",
 	"profile.error.load_failed":      "Não foi possível carregar o seu perfil.",
 	"profile.error.save_failed":      "Não foi possível guardar a sua preferência de idioma.",
+	"profile.theme_heading":          "Aparência",
+	"profile.theme_hint":             "A sua escolha é guardada neste navegador. Sistema segue a definição do seu dispositivo.",
+	"profile.theme_light":            "Claro",
+	"profile.theme_dark":             "Escuro",
+	"profile.theme_system":           "Sistema",
+	"profile.error.invalid_theme":    "Seleção de tema inválida.",
 
 	// Auth pages
 	"auth.sign_in":               "Iniciar sessão",
