@@ -13,10 +13,15 @@
     }
   },
   "verification": {
-    "secretNames": [
-      "TEST_USER_EMAIL",
-      "TEST_USER_PASSWORD"
-    ],
+    "secretNames": ["TEST_USER_EMAIL", "TEST_USER_PASSWORD"],
     "baseUrl": "http://localhost:8080"
+  },
+  "roles": {
+    "docs-worker": {
+      "agent": "docs-worker",
+      "kind": "worker",
+      "model": "efficient",
+      "description": "README, files under docs/ and usage examples. Not application code or tests."
+    }
   }
 }
