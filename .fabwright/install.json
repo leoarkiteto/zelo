@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "kitVersion": "0.13.0-beta",
+  "kitVersion": "0.14.0-beta",
   "installedAt": "2026-11-14T13:47:48.283Z",
-  "updatedAt": "2026-12-15T18:26:51.603Z",
+  "updatedAt": "2026-12-16T22:26:50.787Z",
   "entries": [
     {
       "path": ".fabwright/config.json",
@@ -41,7 +41,7 @@
       "path": ".claude/settings.local.json",
       "component": "settings-permissions",
       "ownership": "entries",
-      "sha256": "fad727d556b2b2ac0149bb6907fd5b20aa33bce134cf8ee074e7e378450b73ee",
+      "sha256": "67fdf827e7e0cba1ce573ec06aa8ce5d2930ca933bdf89f4ac4ce80dfd8922b3",
       "addedEntries": [
         "deny:Read(./.env)",
         "deny:Read(./.env.*)",
@@ -51,7 +51,8 @@
         "deny:Bash(git push *)",
         "allow:Bash(fabwright-state *)",
         "allow:Edit(/.fabwright/**)",
-        "ask:Bash(fabwright-state deliver *--approve*)"
+        "ask:Bash(fabwright-state deliver *--approve*)",
+        "ask:Bash(fabwright-state *--user-approved*)"
       ]
     }
   ]
